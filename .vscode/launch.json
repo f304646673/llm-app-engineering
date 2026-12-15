@@ -1,0 +1,15 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Python: Current File",
+            "type": "debugpy",
+            "request": "launch",
+            "purpose": ["debug-in-terminal"],
+            "program": "${file}",
+            "cwd": "${fileDirname}",
+            "envFile": "${workspaceFolder}/.local/.env",
+            "console": "integratedTerminal"
+        }
+    ]
+}

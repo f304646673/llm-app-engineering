@@ -1,0 +1,140 @@
+import logging
+import os
+import sys
+
+from app.config import ConfigurationError, Settings
+from app.context import ContextBuilder
+from app.memory import ShortTermMemoryStore
+from app.model import ModelAPIError, ModelClient
+from app.session import SessionStore
+
+CUSTOMER_SUPPORT_INSTRUCTIONS = (
+    "You are a helpful customer support assistant. "
+    "Answer clearly and do not invent product facts. "
+    "Each response must be written in Chinese and contain more than 100 Chinese characters."
+)
+
+
+def main() -> int:
+    """交互管理多个 Session，并在选中的会话中调用客服模型。
+
+    Returns:
+        正常退出时返回 0，配置或初始用户标识错误时返回 2。
+    """
+    logging.basicConfig(
+        level=os.environ.get("LLM_LOG_LEVEL", "INFO").upper(),
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
+    try:
+        settings = Settings.from_env()
+    except ConfigurationError as error:
+        print(f"Configuration error: {error}", file=sys.stderr)
+        return 2
+
+    user_id = input("User ID: ").strip()
+    if not user_id:
+        print("Please enter a user ID.", file=sys.stderr)
+        return 2
+
+    store = SessionStore()
+    memory = ShortTermMemoryStore(max_turns=5)
+    logger = logging.getLogger(__name__)
+    active_session = store.create(user_id)
+    print(f"Created Session: {active_session.session_id}")
+    logger.info("Session 已创建 session_id=%s", active_session.session_id)
+
+    try:
+        while True:
+            try:
+                prompt = (
+                    active_session.session_id if active_session else "no session"
+                )
+                command = input(f"[{prompt}] > ").strip()
+            except EOFError:
+                break
+
+            if command == "/quit":
+                break
+            if command == "/new":
+                active_session = store.create(user_id)
+                print(f"Created Session: {active_session.session_id}")
+                logger.info("Session 已创建 session_id=%s", active_session.session_id)
+                continue
+            if command == "/list":
+                print("Active Sessions:")
+                for session in store.active_for_user(user_id):
+                    marker = " (current)" if active_session == session else ""
+                    print(f"  {session.session_id}{marker}")
+                continue
+            if command.startswith("/use "):
+                session_id = command[5:].strip()
+                selected_session = store.get(session_id)
+                if (
+                    selected_session is None
+                    or selected_session.user_id != user_id
+                    or not selected_session.is_active
+                ):
+                    print(f"No active Session found: {session_id}", file=sys.stderr)
+                    continue
+                active_session = selected_session
+                print(f"Using Session: {active_session.session_id}")
+                continue
+            if command == "/close":
+                if active_session is None:
+                    print("No Session selected. Use /new or /use <session_id>.")
+                    continue
+                closed_session_id = active_session.session_id
+                store.close(closed_session_id)
+                memory.clear(closed_session_id)
+                active_session = None
+                print(f"Closed Session: {closed_session_id}")
+                logger.info("Session 已关闭 session_id=%s", closed_session_id)
+                continue
+            if command.startswith("/"):
+                print("Commands: /new, /list, /use <session_id>, /close, /quit")
+                continue
+            if not command:
+                continue
+            if active_session is None:
+                print("No Session selected. Use /new or /use <session_id>.")
+                continue
+
+            try:
+                context_builder = ContextBuilder(
+                    instructions=CUSTOMER_SUPPORT_INSTRUCTIONS,
+                    background="Support hours are Monday to Friday, 9 AM to 5 PM.",
+                )
+                base_messages = context_builder.build_messages(command)
+                messages = [
+                    base_messages[0],
+                    *memory.get_history(active_session.session_id),
+                    base_messages[1],
+                ]
+                logger.info(
+                    "Session 发起 LLM 请求 session_id=%s",
+                    active_session.session_id,
+                )
+                answer = ModelClient(settings).complete(messages)
+            except ModelAPIError as error:
+                logger.error(
+                    "Session 的 LLM 请求失败 session_id=%s error_type=%s",
+                    active_session.session_id,
+                    type(error).__name__,
+                )
+                print(f"Model request failed: {error}", file=sys.stderr)
+                continue
+
+            print(f"Assistant: {answer}")
+            memory.append_turn(active_session.session_id, command, answer)
+    except KeyboardInterrupt:
+        print("\nInterrupted; closing active Sessions.")
+    finally:
+        for session in store.active_for_user(user_id):
+            store.close(session.session_id)
+            memory.clear(session.session_id)
+            logger.info("Session 已关闭 session_id=%s", session.session_id)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
