@@ -128,6 +128,26 @@ class PlanningAgent:
             )
             if context_result.compressed:
                 context_compressions += 1
+                log_process(
+                    f"第 {model_step} 次上下文压缩触发：待发消息 "
+                    f"{context_result.characters_before} 字符 > "
+                    f"预算 {self.context_budget} 字符。"
+                )
+                log_process(
+                    "压缩方法：保留 system 指令、当前任务输入、目标、最新计划及 "
+                    f"全部 {len(observations)} 条已验证工具观察；用结构化状态替代 "
+                    "旧 assistant/tool 轨迹，不调用 LLM 生成摘要。"
+                )
+                log_process(
+                    f"压缩结果：{context_result.characters_before} -> "
+                    f"{context_result.characters_after} 字符。"
+                )
+            else:
+                log_process(
+                    f"第 {model_step} 次上下文预算检查："
+                    f"{context_result.characters_before}/{self.context_budget} 字符，"
+                    "未超限，保留完整消息轨迹。"
+                )
             characters_before = context_result.characters_before
             characters_after = context_result.characters_after
             current_messages = context_result.messages

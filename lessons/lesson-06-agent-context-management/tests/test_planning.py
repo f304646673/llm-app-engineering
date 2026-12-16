@@ -323,6 +323,8 @@ class PlanningFlowTests(unittest.TestCase):
             '上下文消息[2/2] role=user content="Track ORD-1001"',
             request_context,
         )
+        self.assertIn("上下文预算检查：", output)
+        self.assertIn("未超限，保留完整消息轨迹", output)
         self.assertNotIn("\033[", request_context)
         milestones = [
             "LLM 响应解析为计划：goal=Track ORD-1001；下一工具=lookup_order",

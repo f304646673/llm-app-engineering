@@ -1,5 +1,7 @@
 import json
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from unittest.mock import Mock
 
 from app.context import AgentContextManager, ContextBudgetError
@@ -156,12 +158,24 @@ class PlanningContextFlowTests(unittest.TestCase):
             {"role": "user", "content": "Find ORD-1001"},
         ]
 
-        result = PlanningAgent(max_steps=3, context_budget=520).run(
-            client, messages, ToolRegistry()
-        )
+        output = StringIO()
+        with redirect_stdout(output):
+            result = PlanningAgent(max_steps=3, context_budget=520).run(
+                client, messages, ToolRegistry()
+            )
 
         self.assertGreater(result.context_compressions, 0)
         self.assertLessEqual(result.characters_after, 520)
+        log = output.getvalue()
+        trigger_position = log.index("第 1 次上下文压缩触发")
+        compacted_context_position = log.index("第 1 次 LLM 上下文组装完成")
+        request_position = log.index("第 1 次 LLM 请求开始")
+        self.assertIn("待发消息 ", log[trigger_position:])
+        self.assertIn("> 预算 520 字符", log[trigger_position:])
+        self.assertIn("全部 0 条已验证工具观察", log[trigger_position:])
+        self.assertIn("不调用 LLM 生成摘要", log[trigger_position:])
+        self.assertLess(trigger_position, compacted_context_position)
+        self.assertLess(compacted_context_position, request_position)
         first_request = client.complete.call_args_list[0].args[0]
         self.assertIn("Find ORD-1001", str(first_request))
         self.assertNotIn("Old conversation", str(first_request))

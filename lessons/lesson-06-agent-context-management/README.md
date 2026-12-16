@@ -99,17 +99,18 @@ PYTHONPATH=. "$PYTHON" -m unittest discover -s tests -v
     命令应显示 `Agent context budget: 2048 characters.`，新预算立即生效，不需要重启。
 2. 提交一个独立规划任务：
 
+    Task > 
     ```text
-    Task > Track ORD-1001
+    Track ORD-1001
     ```
 
-   观察 `[流程]` 中的 `压缩=True` 和字符数变化；Agent 仍应使用订单观察生成物流计划。若仍显示 `压缩=False`，可把预算调低后重试：
+    每轮请求前都会出现预算检查。若待发消息字符数不超过预算，会看到“未超限，保留完整消息轨迹”；这时没有发生压缩，是因为触发条件未满足。默认预算为 8192，普通短任务通常不会触发。想观察压缩，可继续降低预算并提交多步任务；只有“完整历史字符数 > 预算”且重建后的必要状态能放进预算时才会压缩：
 
     ```text
-    /context-budget 1024
+     /context-budget 1535
     ```
 
-   若提示必要状态超过预算，则调高数值后重试：
+    压缩发生时，日志会先显示实际字符数和预算，再说明策略：保留 system 指令、当前任务输入、目标、最新计划及所有已验证工具观察，用结构化状态替代旧 assistant/tool 轨迹；不调用 LLM 生成摘要。随后 `[LLM上下文]` 会逐条显示真正发给模型的压缩后消息。模型生成长度会变化，因此 1535 只是本地示例预算；若没有触发，可根据日志降低预算或换更长的多步任务。若必要状态自身仍超过预算，程序会明确报错且不会请求模型，调高预算后重试：
 
     ```text
     /context-budget 3072
@@ -118,26 +119,22 @@ PYTHONPATH=. "$PYTHON" -m unittest discover -s tests -v
 示例输出字段如下，具体字符数取决于实际消息：
 
 ```text
-[LLM上下文] 第 1 次 LLM 上下文组装完成，消息数=...
-[LLM上下文] 第 1 次 LLM 上下文消息[...] role=system content="...instructions... Background: ...tools..."
-[LLM上下文] 第 1 次 LLM 上下文消息[...] role=user content="Track ORD-1001"
-[流程] 第 1 次 LLM 上下文已准备：压缩=True，字符数 <before>-><after>，目标=...
-[流程] 第 1 次 LLM 请求开始，当前上下文消息数=...
-[LLM响应] 第 1 次 LLM 响应 content="{\"type\":\"plan\",...}"
-[流程] LLM 响应解析为计划：goal=Track ORD-1001；下一工具=lookup_order，arguments=...
-[流程] 调用工具 lookup_order，入参=...
-[流程] 工具 lookup_order 返回：...
-[流程] 已将模型计划和工具观察加入下一次 LLM 上下文：Tool result for lookup_order: ...
-[LLM上下文] 第 2 次 LLM 上下文消息[...] role=assistant content="...previous plan..."
-[LLM上下文] 第 2 次 LLM 上下文消息[...] role=user content="Tool result for lookup_order: ..."
-[流程] 第 2 次 LLM 请求开始，当前上下文消息数=...
-[LLM响应] 第 2 次 LLM 响应 content="{\"type\":\"plan\",...}"
+...前两次模型请求、工具调用和观察日志...
+[流程] 第 3 次上下文压缩触发：待发消息 1545 字符 > 预算 1535 字符。
+[流程] 压缩方法：保留 system 指令、当前任务输入、目标、最新计划及全部 2 条已验证工具观察；用结构化状态替代旧 assistant/tool 轨迹，不调用 LLM 生成摘要。
+[流程] 压缩结果：1545 -> 1525 字符。
+[LLM上下文] 第 3 次 LLM 上下文组装完成，消息数=2
+[LLM上下文] 第 3 次 LLM 上下文消息[1/2] role=system content="...instructions... Background: ...tools..."
+[LLM上下文] 第 3 次 LLM 上下文消息[2/2] role=user content="Task context: ... Compressed execution state: ..."
+[流程] 第 3 次 LLM 上下文已准备：压缩=True，字符数 1545->1525，目标=...
+[流程] 第 3 次 LLM 请求开始，当前上下文消息数=2
+[LLM响应] 第 3 次 LLM 响应 content="{\"type\":\"final\",...}"
 Agent planning steps: 3
 Context compression: 1 time(s), <before> -> <after> characters
 Summary: Order ORD-1001 is in transit.
 ```
 
-上下文按发送顺序逐条输出为青色 `[LLM上下文]`，归一模型响应以绿色 `[LLM响应]` 输出，压缩和工具阶段事件使用洋红色 `[流程]`；TTY 下逐条刷新，重定向时无 ANSI。将当前任务输入和结构化状态分开保留，使压缩后仍能继续规划；逐条显示实际待发消息和压缩统计，让上下文如何变化及“压缩是否发生”可观察。设置过低时应明确失败，而不是通过丢弃事实伪造成功。
+上下文按发送顺序逐条输出为青色 `[LLM上下文]`，归一模型响应以绿色 `[LLM响应]` 输出，压缩和工具阶段事件使用洋红色 `[流程]`；TTY 下逐条刷新，重定向时无 ANSI。预算日志展示每轮检查值，触发日志解释比较条件和压缩保留策略，随后逐条显示实际待发消息；因此可区分“预算充足而未压缩”和“压缩后继续请求”。设置过低时应明确失败，而不是通过丢弃事实伪造成功。
 
 ## 课程中的承上启下
 
