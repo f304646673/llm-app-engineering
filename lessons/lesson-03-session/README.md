@@ -1,8 +1,8 @@
-# Lesson 03: Session 隔离与生命周期
+# Lesson 10: Session 隔离与生命周期
 
 ## 需求引子
 
-Lesson 02 已能用固定角色、业务背景和用户输入完成一次客服对话，但还没有给这次调用分配会话身份。现在需要把对话归属到 user，并能在一次 LLM 调用前创建 Session、调用后结束它。
+Lesson 01 已能用固定角色、业务背景和用户输入完成一次客服对话，但还没有给这次调用分配会话身份。现在需要把对话归属到 user，并能在一次 LLM 调用前创建 Session、调用后结束它。
 
 ## 核心原理
 
@@ -18,15 +18,15 @@ flowchart TD
     other --> note["会话 ID 只用于应用路由，不发送给模型"]
 ```
 
-入口沿用 Lesson 02 的中文客服指令、背景构造和模型调用。本课新增 SessionStore 管理多个会话的归属和生命周期；你可以切换 Session 发起请求，单独关闭一个后继续使用另一个。这是相较无 Session 流程的可观察差异。
+入口沿用 Lesson 01 的中文客服指令、背景构造和模型调用。本课新增 SessionStore 管理多个会话的归属和生命周期；你可以切换 Session 发起请求，单独关闭一个后继续使用另一个。这是相较无 Session 流程的可观察差异。
 
-Session ID 用于应用侧选择会话和关联日志，不发送给模型。当前每次请求仍只包含固定 system 指令、业务背景和本轮 user 输入；Session 不保存对话消息，所以切回 Session 不会恢复此前聊天上下文。Lesson 04 才会加入短期 Memory。
+Session ID 用于应用侧选择会话和关联日志，不发送给模型。当前每次请求仍只包含固定 system 指令、业务背景和本轮 user 输入；Session 不保存对话消息，所以切回 Session 不会恢复此前聊天上下文。Lesson 11 才会加入短期 Memory。
 
 本课相较前课新增的模块、Session 与 Memory 的职责边界，以及继承的模型数据契约见[设计说明](DESIGN_NOTES.md)。
 
 ## 目录
 
-- `app/model/`、`app/context/`、`app/config.py`：从 Lesson 02 复制并保持不变。
+- `app/model/`、`app/context/`、`app/config.py`：从 Lesson 01 复制并保持不变。
 - `app/session/`：本课新增的内存 Session store。
 - `main.py`：交互式管理多个 Session，并在当前选中的 Session 中复用前课 ContextBuilder 与 ModelClient 对话。
 - `tests/`：保留前课测试，并增加 Session 生命周期及 mock LLM 集成测试。
@@ -34,7 +34,7 @@ Session ID 用于应用侧选择会话和关联日志，不发送给模型。当
 ## 使用步骤与预期结果
 
 ```bash
-cd lessons/lesson-03-session
+cd lessons/lesson-10-session
 python -m venv .venv
 ./run.sh
 ```
@@ -70,7 +70,7 @@ Assistant: ...
 
 按示例先创建两个 Session，再切换、关闭其中一个并继续使用另一个。预期 `/list` 只列出当前用户的活动 Session，`/close` 后提示符变成 `[no session]`，另一个 Session 仍可选；模型回答由实际服务生成。这里的可观察结果是身份和生命周期，而不是历史恢复。
 
-与 Lesson 02 相比，本课给交互增加 user_id 和 Session ID，并允许在多个会话之间路由请求；每次请求内容仍只有固定 Context 和当前问题。这样先把“会话是谁、何时有效”与“保存对话历史”分开，短期历史留到 Lesson 04。
+与 Lesson 01 相比，本课给交互增加 user_id 和 Session ID，并允许在多个会话之间路由请求；每次请求内容仍只有固定 Context 和当前问题。这样先把“会话是谁、何时有效”与“保存对话历史”分开，短期历史留到 Lesson 11。
 
 命令：`/new` 新建并切换 Session；`/list` 列出当前用户的活动 Session；`/use <session_id>` 切换会话；`/close` 只关闭当前会话；`/quit` 退出并关闭剩余活动会话。
 
@@ -80,8 +80,8 @@ python -m unittest discover -s tests -v
 
 ## 流程日志
 
-每次请求前按顺序逐条显示当前 Session 实际发送的 `role/content`，模型返回后立即显示抽取出的文本，不输出供应商传输 envelope。TTY 使用紫色 `[流程]` 并逐条刷新；重定向时为无 ANSI 纯文本。API Key 会遮盖，用户上下文可能含有其他敏感信息。
+每次请求前按顺序逐条以青色 `[LLM上下文]` 显示当前 Session 实际发送的 `role/content`，模型返回后立即以绿色 `[LLM响应]` 显示抽取出的文本，不输出供应商传输 envelope。其他执行事件使用洋红色 `[流程]`。TTY 下逐条刷新；重定向时保留标签但无 ANSI。API Key 会遮盖，用户上下文可能含有其他敏感信息。
 
 ## 本课边界
 
-每次程序运行会创建一个 Session，并在本次模型调用完成或失败后关闭；数据只保存在进程内，程序退出后会消失。Session 不保存对话消息，也不决定历史窗口。Lesson 04 会在此基础上新增短期 Memory，不修改 Session 的创建、读取和关闭接口。
+每次程序运行会创建一个 Session，并在本次模型调用完成或失败后关闭；数据只保存在进程内，程序退出后会消失。Session 不保存对话消息，也不决定历史窗口。Lesson 11 会在此基础上新增短期 Memory，不修改 Session 的创建、读取和关闭接口。
