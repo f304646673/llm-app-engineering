@@ -1,0 +1,142 @@
+import json
+import unittest
+from unittest.mock import Mock
+
+from app.context import AgentContextManager, ContextBudgetError
+from app.model import ModelClient
+from app.planning import PlanProposal, PlanStep
+from app.planning import PlanningAgent
+from app.tools import ToolRegistry
+
+
+class AgentContextManagerTests(unittest.TestCase):
+    """验证上下文预算、状态压缩和必要信息保留。"""
+
+    def test_keeps_messages_unchanged_under_budget(self):
+        """验证预算充足时完整消息原样传递且不记为压缩。"""
+        messages = [
+            {"role": "system", "content": "instructions"},
+            {"role": "user", "content": "track ORD-1001"},
+        ]
+        result = AgentContextManager(max_chars=100).prepare(
+            messages, messages, "track ORD-1001", None, []
+        )
+
+        self.assertFalse(result.compressed)
+        self.assertEqual(result.messages, messages)
+        self.assertEqual(result.characters_before, result.characters_after)
+
+    def test_compacts_old_history_and_preserves_task_state(self):
+        """验证压缩删除旧轨迹但保留目标、最新计划及所有工具观察。"""
+        system = {"role": "system", "content": "instructions"}
+        task = {"role": "user", "content": "Track ORD-1001"}
+        messages = [
+            system,
+            task,
+            {"role": "assistant", "content": "obsolete detail " * 40},
+        ]
+        plan = PlanProposal(
+            "Track ORD-1001",
+            [
+                PlanStep(
+                    "Track the found shipment",
+                    "lookup_shipment",
+                    {"tracking_number": "TRK-1001"},
+                )
+            ],
+        )
+        observations = [
+            {
+                "tool": "lookup_order",
+                "result": {"tracking_number": "TRK-1001", "found": True},
+            }
+        ]
+
+        result = AgentContextManager(max_chars=500).prepare(
+            messages, [system, task], "Track ORD-1001", plan, observations
+        )
+
+        compacted = result.messages[-1]["content"]
+        self.assertTrue(result.compressed)
+        self.assertLess(result.characters_after, result.characters_before)
+        self.assertIn("Track ORD-1001", compacted)
+        self.assertIn("Track the found shipment", compacted)
+        self.assertIn("TRK-1001", compacted)
+        self.assertNotIn("obsolete detail", compacted)
+
+    def test_fails_when_required_state_exceeds_budget(self):
+        """验证必要任务信息本身超预算时显式失败而非静默丢弃。"""
+        messages = [
+            {"role": "system", "content": "instructions"},
+            {"role": "user", "content": "track " + "important " * 20},
+            {"role": "assistant", "content": "old context " * 20},
+        ]
+
+        with self.assertRaises(ContextBudgetError):
+            AgentContextManager(max_chars=80).prepare(
+                messages,
+                messages[:2],
+                messages[1]["content"],
+                None,
+                [],
+            )
+
+    def test_rejects_non_positive_or_non_integer_budget(self):
+        """验证预算必须是正整数且不能使用布尔值。"""
+        for value in (0, -1, True, 2.5):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    AgentContextManager(max_chars=value)
+
+
+class PlanningContextFlowTests(unittest.TestCase):
+    """验证上下文管理器确实接入 Agent 的模型请求循环。"""
+
+    def test_planning_agent_compacts_long_history_before_request(self):
+        """验证长历史被压缩且最新目标与工具观察仍可见。"""
+        client = Mock(spec=ModelClient)
+        client.complete.side_effect = [
+            json.dumps(
+                {
+                    "type": "plan",
+                    "goal": "Find ORD-1001",
+                    "steps": [
+                        {
+                            "description": "Find order data",
+                            "tool": "lookup_order",
+                            "arguments": {"order_id": "ORD-1001"},
+                        }
+                    ],
+                }
+            ),
+            json.dumps(
+                {
+                    "type": "final",
+                    "category": "order",
+                    "summary": "Order ORD-1001 has shipped.",
+                    "sources": ["lookup_order"],
+                }
+            ),
+        ]
+        messages = [
+            {"role": "system", "content": "Plan the task."},
+            {"role": "user", "content": "Old conversation " * 100},
+            {"role": "assistant", "content": "Old answer " * 100},
+            {"role": "user", "content": "Find ORD-1001"},
+        ]
+
+        result = PlanningAgent(max_steps=3, context_budget=520).run(
+            client, messages, ToolRegistry()
+        )
+
+        self.assertGreater(result.context_compressions, 0)
+        self.assertLessEqual(result.characters_after, 520)
+        first_request = client.complete.call_args_list[0].args[0]
+        self.assertIn("Find ORD-1001", str(first_request))
+        self.assertNotIn("Old conversation", str(first_request))
+        second_request = client.complete.call_args_list[1].args[0]
+        self.assertIn("TRK-1001", str(second_request))
+
+
+if __name__ == "__main__":
+    unittest.main()
