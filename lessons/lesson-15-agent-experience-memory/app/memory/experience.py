@@ -267,7 +267,9 @@ def render_experiences(experiences: Sequence[Experience]) -> str:
         return ""
     lines = [
         "Verified experience hints from similar tasks. Use only if applicable, "
-        "adapt all arguments to the current request, and verify every result."
+        "prefer matching tools in the current ordered plan, adapt all arguments "
+        "to the current request, use structured references to prior tool results, "
+        "and verify every result."
     ]
     for entry in experiences:
         lines.append(

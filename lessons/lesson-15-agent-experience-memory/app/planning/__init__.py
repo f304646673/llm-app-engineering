@@ -1,4 +1,9 @@
-from app.planning.engine import PlanningAgent, PlanningLoopError, PlanningRunResult
+from app.planning.engine import (
+    PlanBindingError,
+    PlanningAgent,
+    PlanningLoopError,
+    PlanningRunResult,
+)
 from app.planning.protocol import (
     PlanProposal,
     PlanStep,
@@ -9,6 +14,7 @@ from app.planning.protocol import (
 __all__ = [
     "PlanProposal",
     "PlanStep",
+    "PlanBindingError",
     "PlanningAgent",
     "PlanningLoopError",
     "PlanningProtocolError",

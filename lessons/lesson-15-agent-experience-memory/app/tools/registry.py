@@ -56,7 +56,10 @@ class ToolRegistry:
             "Use it only when order status is needed. Example IDs: ORD-1001 and ORD-1002. "
             "Available tool: lookup_shipment(tracking_number: string). "
             "Use it when tracking details are needed; example IDs: TRK-1001 and TRK-1002. "
-            "When multiple tools are needed, use each tool result to decide the next step."
+            "When multiple tools are needed, list all steps in execution order in one plan. "
+            "For an argument taken from an earlier tool result, use "
+            '{"$from_tool":{"tool":"lookup_order","field":"tracking_number"}} '
+            "as the argument value. The application resolves it from a successful result."
         )
 
     def execute(self, name: str, arguments: Dict[str, object]) -> Dict[str, object]:

@@ -175,7 +175,10 @@ class FeedbackFlowTests(unittest.TestCase):
                 result = main()
 
         self.assertEqual(result, 0)
-        self.assertIn("工具 unknown_tool 执行失败", stdout.getvalue())
+        self.assertIn(
+            "计划步骤 unknown_tool 执行失败，停止本批剩余步骤并反馈",
+            stdout.getvalue(),
+        )
         self.assertIn("已将修正反馈加入下一次 LLM 上下文", stdout.getvalue())
         self.assertNotIn("Feedback 1 [tool_error]", stdout.getvalue())
         self.assertIn("Correction attempts: 1", stdout.getvalue())
@@ -214,8 +217,9 @@ class ExperienceFlowTests(unittest.TestCase):
                     client: 预置响应的离线模型客户端。
 
                 Returns:
-                    CLI 退出状态码。
+                    CLI 退出状态码和标准输出。
                 """
+                output = StringIO()
                 with (
                     patch(
                         "main.Settings.from_env",
@@ -224,18 +228,32 @@ class ExperienceFlowTests(unittest.TestCase):
                     patch("main.ModelClient", return_value=client),
                     patch("main.EXPERIENCE_PATH", experience_path),
                     patch("builtins.input", return_value=task),
-                    redirect_stdout(StringIO()),
+                    redirect_stdout(output),
                     redirect_stderr(StringIO()),
                 ):
-                    return main()
+                    result = main()
+                return result, output.getvalue()
 
-            self.assertEqual(run_task("Find shipping status for ORD-1001", first_client), 0)
-            self.assertEqual(
-                run_task("Check the shipping status for ORD-1002", second_client), 0
+            first_result, _ = run_task(
+                "Find shipping status for ORD-1001", first_client
             )
-            self.assertEqual(
-                run_task("Explain the refund policy for ORD-1002", unrelated_client), 0
+            second_result, second_output = run_task(
+                "Check the shipping status for ORD-1002", second_client
             )
+            unrelated_result, unrelated_output = run_task(
+                "Explain the refund policy for ORD-1002", unrelated_client
+            )
+            self.assertEqual(first_result, 0)
+            self.assertEqual(second_result, 0)
+            self.assertEqual(unrelated_result, 0)
+            self.assertIn(
+                "本次将优先采用最高相关经验的工具顺序=lookup_order", second_output
+            )
+            self.assertIn(
+                "经验执行偏好：当前计划匹配的工具步骤将按已验证顺序优先执行",
+                second_output,
+            )
+            self.assertNotIn("经验执行偏好", unrelated_output)
 
             second_system_message = second_client.complete.call_args_list[0].args[0][0][
                 "content"

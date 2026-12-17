@@ -16,9 +16,13 @@ EXPERIENCE_PATH = Path(__file__).resolve().parent / ".local" / "experiences.json
 
 PLANNING_INSTRUCTIONS = (
     "You are a customer-support Agent that completes the user's task using available tools. "
-    "Return a JSON plan with type=plan, a non-empty goal, and a non-empty steps array; "
-    "each step must contain description, tool, and arguments. Put the next action first. "
-    "Revise the plan using tool observations. When complete, return a JSON object with "
+    "Return a complete ordered JSON plan with type=plan, a non-empty goal, and a non-empty "
+    "steps array; each step must contain description, tool, and arguments. "
+    "List dependent steps after their prerequisites. For an argument taken from a prior "
+    "tool result, use {\"$from_tool\":{\"tool\":\"lookup_order\","
+    "\"field\":\"tracking_number\"}} as the argument value, not a text placeholder. "
+    "After the full plan batch executes, use all tool observations to create a revised plan if needed. "
+    "When complete, return a JSON object with "
     "type=final, category, summary, and sources. Cite exactly the tools successfully used. "
     "Never invent tool results."
 )
@@ -50,8 +54,14 @@ def main() -> int:
         return 1
     experience_context = render_experiences(experiences)
     if experiences:
-        print_process(f"检索到 {len(experiences)} 条相似任务经验，将作为待验证参考加入上下文")
+        preferred_tool_sequence = experiences[0].tool_sequence
+        print_process(
+            f"检索到 {len(experiences)} 条相似任务经验；"
+            "本次将优先采用最高相关经验的工具顺序="
+            + " -> ".join(preferred_tool_sequence)
+        )
     else:
+        preferred_tool_sequence = ()
         print_process("未找到达到相似度阈值的经验，本次从当前任务开始规划")
 
     try:
@@ -78,6 +88,7 @@ def main() -> int:
             ModelClient(settings),
             context_builder.build_messages(task),
             tool_registry,
+            preferred_tool_sequence=preferred_tool_sequence,
         )
     except ModelAPIError as error:
         print(f"Model request failed: {error}", file=sys.stderr)
