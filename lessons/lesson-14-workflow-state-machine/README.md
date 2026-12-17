@@ -8,14 +8,14 @@ Lesson 04 的有界 Loop 允许模型动态选择下一工具，适用于信息�
 
 ```mermaid
 flowchart TD
-    input["输入订单号和商品未使用状态"] --> pending["pending"]
-    pending --> investigating["investigating"]
+    input["输入订单号和商品未使用状态"] --> pending["待处理 pending"]
+    pending --> investigating["调查订单 investigating"]
     investigating --> loop["Lesson 04 AgentLoop 调查订单"]
     loop --> order["白名单工具返回订单事实"]
-    order --> evaluating["evaluating"]
+    order --> evaluating["按退款规则审核 evaluating"]
     evaluating --> policy{"代码检查送达状态、日期和使用状态"}
-    policy -- "全部符合" --> approved["approved"]
-    policy -- "条件不符" --> rejected["rejected 并记录原因"]
+    policy -- "全部符合" --> approved["已批准 approved"]
+    policy -- "条件不符" --> rejected["已拒绝 rejected 并记录原因"]
     approved --> output["显示状态轨迹和决定"]
     rejected --> output
 ```
@@ -64,18 +64,20 @@ PYTHONPATH=. .venv/bin/python -m unittest discover -s tests -v
 ```text
 Order ID: ORD-1002
 Was the item unused? [yes/no]: yes
-[流程] 退款状态转移 pending -> investigating
+[流程] 退款状态转移 pending（待处理） -> investigating（调查订单）
 [流程] 工具调用开始 name=lookup_order arguments={"order_id": "ORD-1002"}
 [流程] 工具执行完成 name=lookup_order result={"status": "delivered", ...}
-[流程] 退款状态转移 investigating -> evaluating
-[流程] 退款状态转移 evaluating -> approved
+[流程] 退款状态转移 investigating（调查订单） -> evaluating（按退款规则审核）
+[流程] 退款状态转移 evaluating（按退款规则审核） -> approved（已批准）
 Refund decision: APPROVED
 Reason: The unused item was delivered within the 30-day refund window.
-State path: pending -> investigating -> evaluating -> approved
+State path: pending（待处理） -> investigating（调查订单） -> evaluating（按退款规则审核） -> approved（已批准）
 Investigation model steps: 2
 ```
 
 模型请求前的真实上下文以青色 `[LLM上下文]` 逐条输出，ModelClient 归一响应以绿色 `[LLM响应]` 输出；退款状态和工具事件使用洋红色 `[流程]`。所有日志按执行顺序实时输出并逐条刷新；重定向时保留标签但无 ANSI 控制码。状态变更在发生时显示，不在流程结束后回放。
+
+状态名中的英文是程序内部使用的稳定标识，括号中的中文说明阶段正在做什么：`pending` 待处理、`investigating` 调查订单、`evaluating` 按退款规则审核、`approved` 已批准、`rejected` 已拒绝。日志和最终轨迹同时显示两者，便于理解流程，也能和代码枚举对应。
 
 ## 课程演进
 

@@ -58,7 +58,9 @@ def main() -> int:
         return 1
 
     status = "APPROVED" if decision.approved else "REJECTED"
-    state_path = " -> ".join(state.value for state in decision.state_history)
+    state_path = " -> ".join(
+        f"{state.value}（{state.display_name}）" for state in decision.state_history
+    )
     print(f"Refund decision: {status}")
     print(f"Reason: {decision.reason}")
     print(f"State path: {state_path}")

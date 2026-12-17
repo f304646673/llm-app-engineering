@@ -26,6 +26,17 @@ class RefundState(str, Enum):
     APPROVED = "approved"
     REJECTED = "rejected"
 
+    @property
+    def display_name(self) -> str:
+        """返回状态的中文阶段说明，供流程日志和用户输出使用。"""
+        return {
+            RefundState.PENDING: "待处理",
+            RefundState.INVESTIGATING: "调查订单",
+            RefundState.EVALUATING: "按退款规则审核",
+            RefundState.APPROVED: "已批准",
+            RefundState.REJECTED: "已拒绝",
+        }[self]
+
 
 class RefundStateMachine:
     """仅允许退款流程按预定义方向推进。"""
@@ -39,7 +50,7 @@ class RefundStateMachine:
     }
 
     def __init__(self):
-        """将状态机初始化为 pending，并记录初始状态。"""
+        """将状态机初始化为待处理（pending），并记录初始状态。"""
         self.state = RefundState.PENDING
         self.history = [self.state]
 
@@ -53,17 +64,21 @@ class RefundStateMachine:
             WorkflowTransitionError: 当前状态不允许进入目标状态时抛出。
         """
         if next_state not in self._TRANSITIONS[self.state]:
+            previous = f"{self.state.value}（{self.state.display_name}）"
+            following = f"{next_state.value}（{next_state.display_name}）"
             print_process(
-                f"退款状态转移失败 {self.state.value} -> {next_state.value}"
+                f"退款状态转移失败 {previous} -> {following}"
             )
             raise WorkflowTransitionError(
-                f"invalid refund transition: {self.state.value} -> {next_state.value}"
+                f"invalid refund transition: {previous} -> {following}"
             )
         previous_state = self.state
         self.state = next_state
         self.history.append(next_state)
         print_process(
-            f"退款状态转移 {previous_state.value} -> {next_state.value}"
+            "退款状态转移 "
+            f"{previous_state.value}（{previous_state.display_name}） -> "
+            f"{next_state.value}（{next_state.display_name}）"
         )
 
 

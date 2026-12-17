@@ -11,6 +11,7 @@
 - 新增模块：`app/retrieval/search.py` 和小型 `knowledge_base.json` 示例语料。
 - 入口和用户流程：接收一条问题，先检索并显示来源，再将检索片段组合进当前 Context 请求模型。
 - 数据流：单次 query -> top-k 文档片段 -> 有来源的 Context -> ModelClient -> 文本回答。
+- 在 `KeywordRetriever.search()` 的实际检索/排序边界输出查询词、匹配候选分数、确定性排序、top-k 取舍和命中文本；由入口传入 API key 供既有 console 凭据遮盖。
 - 配置与依赖：标准库 JSON、正则和路径，无新增依赖。
 
 ## 增量演进
@@ -30,5 +31,7 @@
 ## 验证计划
 
 - 针对性测试命令：`PYTHONPATH=. python -m unittest discover -s tests -v`。
+- 验证检索日志与真实结果一致，且查询、排序、top-k 选择事件均先于实际模型请求；覆盖无匹配场景。
+- 验证结果：Lesson 13 离线单测 18 项通过；日志顺序/内容、无匹配、API key 脱敏集成测试通过；`get_errors` 与 `git diff --check` 通过。
 - 启动脚本/运行检查：`bash -n run.sh`，确认示例查询展示实际来源。
 - 如修改继承行为，需要执行的父课回归测试：Lesson 01 离线单测。

@@ -74,11 +74,15 @@ class RefundWorkflowFlowTests(unittest.TestCase):
 
         self.assertEqual(result, 0)
         output = stdout.getvalue()
-        self.assertIn("退款状态转移 pending -> investigating", output)
-        self.assertIn("退款状态转移 investigating -> evaluating", output)
-        self.assertIn("退款状态转移 evaluating -> approved", output)
+        self.assertIn("pending（待处理） -> investigating（调查订单）", output)
+        self.assertIn("investigating（调查订单） -> evaluating（按退款规则审核）", output)
+        self.assertIn("evaluating（按退款规则审核） -> approved（已批准）", output)
         self.assertIn("Refund decision: APPROVED", output)
-        self.assertIn("State path: pending -> investigating -> evaluating -> approved", output)
+        self.assertIn(
+            "State path: pending（待处理） -> investigating（调查订单） -> "
+            "evaluating（按退款规则审核） -> approved（已批准）",
+            output,
+        )
         self.assertIn("The unused item was delivered within the 30-day", output)
         self.assertIn("Investigation model steps: 2", output)
         self.assertNotIn("Refund workflow failed", stderr.getvalue())

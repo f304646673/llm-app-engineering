@@ -37,7 +37,7 @@ def main() -> int:
     knowledge_path = Path(__file__).resolve().parent / "app" / "retrieval" / "knowledge_base.json"
     try:
         retriever = KeywordRetriever.from_json(knowledge_path, top_k=2)
-        retrieved_documents = retriever.search(query)
+        retrieved_documents = retriever.search(query, secret=settings.api_key)
     except RetrievalError as error:
         print(f"Could not prepare request context: {error}", file=sys.stderr)
         return 1

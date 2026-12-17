@@ -5,6 +5,8 @@ from io import StringIO
 from unittest.mock import Mock, patch
 
 from app.config import Settings
+from app.console import print_process
+from app.demo import scenario_instructions
 from app.feedback import (
     CorrectionLimitError,
     FinalResponseChecker,
@@ -111,17 +113,68 @@ class PlanningFeedbackTests(unittest.TestCase):
             _final(["lookup_order"]),
         ]
 
-        result = PlanningAgent().run(
-            client,
-            [{"role": "system", "content": "Plan."}, {"role": "user", "content": "Find ORD-1001"}],
-            ToolRegistry(),
-        )
+        with patch(
+            "app.planning.engine.print_process", wraps=print_process
+        ) as process_logger:
+            result = PlanningAgent().run(
+                client,
+                [
+                    {"role": "system", "content": "Plan."},
+                    {"role": "user", "content": "Find ORD-1001"},
+                ],
+                ToolRegistry(),
+            )
 
         self.assertEqual(result.correction_attempts, 1)
         self.assertEqual(result.corrections[0].kind, "final_check")
         self.assertEqual(result.response.sources, ["lookup_order"])
         third_request = client.complete.call_args_list[2].args[0]
         self.assertIn("missing tool sources", str(third_request))
+        events = [call.args[0] for call in process_logger.call_args_list]
+        failure_position = next(
+            index for index, event in enumerate(events) if "final 校验失败" in event
+        )
+        feedback_position = next(
+            index
+            for index, event in enumerate(events)
+            if "已将修正反馈加入下一次 LLM 上下文：kind=final_check" in event
+        )
+        request_position = next(
+            index
+            for index, event in enumerate(events)
+            if "第 3 次 LLM 请求开始" in event
+        )
+        self.assertLess(failure_position, feedback_position)
+        self.assertLess(feedback_position, request_position)
+
+    def test_stops_when_final_source_check_keeps_failing(self):
+        """验证 final 来源持续不合格时耗尽修正预算并停止请求。"""
+        client = Mock(spec=ModelClient)
+        client.complete.side_effect = [
+            _plan("lookup_order", {"order_id": "ORD-1001"}),
+            _final([]),
+            _final([]),
+        ]
+        with (
+            patch("app.planning.engine.print_process", wraps=print_process) as process_logger,
+            self.assertRaisesRegex(
+                CorrectionLimitError,
+                r"maximum correction attempts reached \(1\)",
+            ),
+        ):
+            PlanningAgent(max_steps=5, max_corrections=1).run(
+                client,
+                [{"role": "user", "content": "Find ORD-1001"}],
+                ToolRegistry(),
+            )
+
+        self.assertEqual(client.complete.call_count, 3)
+        events = [call.args[0] for call in process_logger.call_args_list]
+        self.assertEqual(sum("final 校验失败" in event for event in events), 2)
+        self.assertEqual(
+            sum("已将修正反馈加入下一次 LLM 上下文" in event for event in events),
+            1,
+        )
 
     def test_stops_after_correction_budget_is_exhausted(self):
         """验证超过修正次数时不再请求模型或继续执行工具。"""
@@ -147,6 +200,58 @@ class PlanningFeedbackTests(unittest.TestCase):
 
 class FeedbackFlowTests(unittest.TestCase):
     """验证 CLI 展示反馈修正后才提交成功摘要。"""
+
+    def test_cli_runs_all_feedback_demos_through_model_client(self):
+        """验证三个演示均使用模型客户端并传入对应场景指令。"""
+        expected = {
+            1: (0, [_plan("unknown_tool", {}), _plan("lookup_order", {"order_id": "ORD-1001"}), _final(["lookup_order"])], "unknown_tool"),
+            2: (0, [_plan("lookup_order", {"order_id": "ORD-1001"}), _final([]), _final(["lookup_order"])], "first final response"),
+            3: (1, [_plan("lookup_order", {"order_id": "ORD-1001"}), _final([]), _final([])], "leave sources empty"),
+        }
+
+        for scenario, (expected_status, responses, instruction_fragment) in expected.items():
+            with self.subTest(scenario=scenario):
+                client = Mock(spec=ModelClient)
+                client.complete.side_effect = responses
+                stdout = StringIO()
+                stderr = StringIO()
+                with (
+                    patch("builtins.input", return_value=f"/demo {scenario}"),
+                    patch(
+                        "main.Settings.from_env",
+                        return_value=Settings("test-key", "https://example.test/v1", "test-model"),
+                    ),
+                    patch("main.ModelClient", return_value=client) as model_client,
+                    redirect_stdout(stdout),
+                    redirect_stderr(stderr),
+                ):
+                    result = main()
+
+                self.assertEqual(result, expected_status)
+                model_client.assert_called_once()
+                self.assertEqual(client.complete.call_count, len(responses))
+                self.assertIn(f"[演示] LLM 场景 {scenario}", stdout.getvalue())
+                system_message = client.complete.call_args_list[0].args[0][0]["content"]
+                self.assertIn(instruction_fragment, system_message)
+                if scenario == 3:
+                    self.assertIn("Agent feedback failed:", stderr.getvalue())
+                    self.assertNotIn("Summary:", stdout.getvalue())
+                else:
+                    self.assertIn("Summary:", stdout.getvalue())
+                self.assertIn(
+                    'role=user content="Find the shipping status for ORD-1001"',
+                    stdout.getvalue(),
+                )
+
+    def test_demo_scenario_instructions_are_distinct(self):
+        """验证三个 LLM 演示指令分别引导不同反馈路径。"""
+        instructions = [scenario_instructions(scenario) for scenario in (1, 2, 3)]
+
+        self.assertIn("unknown_tool", instructions[0])
+        self.assertIn("first final response", instructions[1])
+        self.assertIn("leave sources empty", instructions[2])
+        with self.assertRaises(ValueError):
+            scenario_instructions(4)
 
     def test_cli_shows_tool_error_feedback_and_corrected_result(self):
         """验证 CLI 暴露错误、修正次数和最终成功摘要。"""

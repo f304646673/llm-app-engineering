@@ -18,7 +18,7 @@ Lesson 03 的订单工具契约是 Lesson 04 已承接的工具接口，不构�
 
 ## 数据契约
 
-状态只能按 `pending -> investigating -> evaluating -> approved|rejected` 转移。investigating 阶段使用 `AgentLoop(max_steps=3)` 请求 `lookup_order`；若模型提前返回 final，则应用通过同一白名单注册表查询指定订单。政策仅读取工具结果中的 `found`、`status`、`delivered_at` 以及用户明确提供的商品使用状态，不把模型摘要作为订单事实。
+状态只能按 `pending（待处理） -> investigating（调查订单） -> evaluating（按退款规则审核） -> approved（已批准）|rejected（已拒绝）` 转移。英文枚举值保持为稳定的程序契约；日志和 CLI 状态轨迹同时输出中文阶段说明。investigating 阶段使用 `AgentLoop(max_steps=3)` 请求 `lookup_order`；若模型提前返回 final，则应用通过同一白名单注册表查询指定订单。政策仅读取工具结果中的 `found`、`status`、`delivered_at` 以及用户明确提供的商品使用状态，不把模型摘要作为订单事实。
 
 订单不存在、商品已使用、订单未送达、日期无效或送达超过 30 天均进入 rejected，并返回确定性原因；仅未使用、已送达且在 30 天内的订单进入 approved。若缺少对应订单的 `lookup_order` 结果、工具错误或 Loop 超限，不生成决定。结果只返回本次 CLI，不写入跨请求状态。
 

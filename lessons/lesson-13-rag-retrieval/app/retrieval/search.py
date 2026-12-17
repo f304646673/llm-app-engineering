@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, List
 
+from app.console import print_process
+
 
 class RetrievalError(ValueError):
     """表示检索查询、参数或知识库格式无效。"""
@@ -74,11 +76,12 @@ class KeywordRetriever:
             raise RetrievalError("knowledge base must be a JSON document list")
         return cls(documents, top_k=top_k)
 
-    def search(self, query: str) -> List[RetrievedDocument]:
-        """按查询词命中数量排序并返回有限结果。
+    def search(self, query: str, secret: str = "") -> List[RetrievedDocument]:
+        """按查询词命中数量排序、记录检索过程并返回有限结果。
 
         Args:
             query: 非空自然语言查询。
+            secret: 可选凭据，检索日志输出前会遮盖。
 
         Returns:
             按分数降序、来源标识升序排列的命中文档。
@@ -89,18 +92,55 @@ class KeywordRetriever:
         terms = set(self._tokenize(query))
         if not terms:
             raise RetrievalError("query must contain searchable terms")
+        log_terms = set(self._tokenize(query.replace(secret, ""))) if secret else terms
+        print_process(
+            "RAG 检索开始："
+            f"query={json.dumps(query, ensure_ascii=False)}；"
+            f"query_terms={json.dumps(sorted(log_terms), ensure_ascii=False)}；"
+            f"knowledge_documents={len(self._documents)}；top_k={self.top_k}；"
+            "score=unique query/document term overlap",
+            secret,
+        )
         scored = []
         for document in self._documents:
-            score = len(terms.intersection(document["terms"]))
+            matched_terms = terms.intersection(document["terms"])
+            score = len(matched_terms)
             if score:
                 scored.append(
-                    RetrievedDocument(
-                        source=document["source"],
-                        text=document["text"],
-                        score=score,
+                    (
+                        RetrievedDocument(
+                            source=document["source"],
+                            text=document["text"],
+                            score=score,
+                        ),
+                        sorted(log_terms.intersection(document["terms"])),
                     )
                 )
-        return sorted(scored, key=lambda item: (-item.score, item.source))[: self.top_k]
+        ranked = sorted(scored, key=lambda item: (-item[0].score, item[0].source))
+        selected = ranked[: self.top_k]
+        for rank, (document, matched_terms) in enumerate(ranked, start=1):
+            is_selected = rank <= self.top_k
+            print_process(
+                f"RAG 候选：rank={rank}；source={document.source}；"
+                f"score={document.score}；"
+                f"matched_terms={json.dumps(matched_terms, ensure_ascii=False)}；"
+                f"selected={'yes' if is_selected else 'no'}",
+                secret,
+            )
+            if is_selected:
+                print_process(
+                    f"RAG 已选择证据：source={document.source}；"
+                    f"text={json.dumps(document.text, ensure_ascii=False)}",
+                    secret,
+                )
+        if not ranked:
+            print_process("RAG 未命中：没有候选文档进入模型上下文。", secret)
+        print_process(
+            f"RAG 检索完成：matched_candidates={len(ranked)}；"
+            f"selected_documents={len(selected)}",
+            secret,
+        )
+        return [document for document, _ in selected]
 
     @staticmethod
     def _tokenize(text: str) -> List[str]:

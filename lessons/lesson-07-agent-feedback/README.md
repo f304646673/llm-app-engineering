@@ -35,44 +35,113 @@ flowchart TD
 
 ## 运行和测试
 
-真实模型运行需要根目录 `.local/.env` 中的 `LLM_API_KEY` 和 `LLM_MODEL`。脚本会在前台运行并使用本课独立环境：
+`./run.sh` 会在前台启动单次任务入口。普通任务和 `/demo` 场景都会调用真实 LLM，因此需要在仓库根目录 `.local/.env` 设置 `LLM_API_KEY` 和 `LLM_MODEL`。场景指令会引导模型尝试指定行为，但不强制模型输出，实际结果可能不同。
+
+`.local/.env` 配置示例：
+
+```dotenv
+LLM_API_KEY=your-api-key
+LLM_MODEL=your-model-name
+```
 
 ```bash
 cd lessons/lesson-07-agent-feedback
 ./run.sh
 ```
 
-输入示例任务：
-
-```text
-Task: Find the shipping status for ORD-1001
-```
-
-离线测试不需要 API Key：
+自动化离线测试使用 mock 模型，不需要 API Key；它负责稳定验证失败反馈、场景指令和修正上限。运行时 `/demo` 则使用真实模型：
 
 ```bash
 PYTHONPATH=. .venv/bin/python -m unittest discover -s tests -v
 ```
 
-## 代表性交互
+## 运行时场景
 
-模型可能直接选对工具；下面的未知工具分支由离线测试稳定模拟。每次请求前以青色 `[LLM上下文]` 逐条列出实际待发消息，ModelClient 返回后以绿色 `[LLM响应]` 显示归一文本；解析、工具和反馈事件使用洋红色 `[流程]`，并在相应动作发生时输出：
+每个场景都按同一方式启动：执行 `./run.sh`，然后在 `Task:` 提示输入对应的 `/demo N`。每次启动处理一条任务后退出，因此三个场景分别启动。演示使用场景专属 system 指令、真实 ModelClient、工具注册表和正式 PlanningAgent；响应及是否触发目标错误由 LLM 决定。
+
+### 场景一：工具错误后修正计划
+
+启动并输入：
+
+```bash
+./run.sh
+```
 
 ```text
-Task: Find the shipping status for ORD-1001
-[流程] 调用工具 lookup_order_typo，入参=...
-[流程] 工具 lookup_order_typo 执行失败，将错误反馈给下一次 LLM：unknown tool: lookup_order_typo
+Task: /demo 1
+```
+
+场景指令要求模型先请求未知的 `unknown_tool`，收到工具错误后再改用 `lookup_order`。若模型遵循指令，运行中会看到：
+
+```text
+[演示] LLM 场景 1，模型将尝试按场景指令运行。
+[流程] 工具 unknown_tool 执行失败，将错误反馈给下一次 LLM：unknown tool: unknown_tool
 [流程] 已将修正反馈加入下一次 LLM 上下文：kind=tool_error，attempt=1，...
-[LLM上下文] 第 2 次 LLM 上下文消息[...] role=user content="Execution feedback (tool_error, correction 1): ..."
 [流程] 调用工具 lookup_order，入参=...
-[流程] final 校验失败，反馈给下一次 LLM：missing tool sources: lookup_order
-Agent planning steps: 4
-Correction attempts: 2
 Summary: Order ORD-1001 is in transit.
 Sources: lookup_order
 ```
 
-可能结果包括工具错误后重规划、final 来源缺失后修订，或预算耗尽后明确失败。成功摘要只在来源检查通过后展示。`AGENT_CONTEXT_MAX_CHARS` 可调整当前任务的上下文字符预算；预算过小时必要状态无法保留，任务会失败而不会静默丢弃状态。
+### 场景二：final 缺少来源后修正
+
+启动并输入：
+
+```bash
+./run.sh
+```
+
+```text
+Task: /demo 2
+```
+
+场景指令要求模型先返回缺少来源的 final，再根据校验反馈补齐来源。若模型遵循指令，运行中会看到：
+
+```text
+[演示] LLM 场景 2，模型将尝试按场景指令运行。
+[流程] LLM 响应解析为 final：...，sources=[]
+[流程] final 校验失败，反馈给下一次 LLM：missing tool sources: lookup_order
+[流程] 已将修正反馈加入下一次 LLM 上下文：kind=final_check，attempt=1，...
+[LLM上下文] ... Execution feedback (final_check, correction 1): missing tool sources: lookup_order ...
+[流程] LLM 响应解析为 final：...，sources=['lookup_order']
+Summary: Order ORD-1001 is in transit.
+Sources: lookup_order
+```
+
+### 场景三：final 持续不合格，修正额度耗尽
+
+启动并输入：
+
+```bash
+./run.sh
+```
+
+```text
+Task: /demo 3
+```
+
+场景指令要求模型持续遗漏来源，且 Agent 只允许一次修正。若模型连续两次遗漏 `lookup_order`，Agent 会报额度错误并退出，不打印成功摘要：
+
+```text
+[演示] LLM 场景 3，模型将尝试按场景指令运行。
+[流程] final 校验失败，反馈给下一次 LLM：missing tool sources: lookup_order
+[流程] LLM 响应解析为 final：...，sources=[]
+[流程] final 校验失败，反馈给下一次 LLM：missing tool sources: lookup_order
+Agent feedback failed: maximum correction attempts reached (1): missing tool sources: lookup_order
+```
+
+### 真实模型任务
+
+不输入 `/demo` 时，入口同样把任务发送到真实模型，只是不附加场景引导。所有真实 LLM 运行都有随机性：如果模型直接选对工具或一次写对来源，对应失败流程就不会出现；重试场景指令也不能保证复现。需要确定性验证时运行上方离线单测。
+
+```bash
+./run.sh
+```
+
+```text
+Task: Find the shipping status for ORD-1001
+```
+
+成功摘要只在来源检查通过后展示。`AGENT_CONTEXT_MAX_CHARS` 可调整当前任务的上下文字符预算；预算过小时必要状态无法保留，任务会失败而不会静默丢弃状态。
 
 ## 课程演进
 

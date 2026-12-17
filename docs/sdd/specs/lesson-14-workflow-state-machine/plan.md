@@ -11,6 +11,7 @@
 - 新增模块：`app/workflow/refund.py`，定义状态枚举、合法转移、流程结果和确定性退款规则。
 - 入口和用户流程：用户输入一笔订单编号及商品未使用状态；Workflow 先调用有界 Loop 调查订单，若模型直接返回 final 则由应用通过同一白名单注册表查询指定订单，再由状态机评估政策并展示决定和状态轨迹。
 - 数据流：单笔退款输入 -> pending -> investigating -> AgentLoop/订单工具 -> evaluating -> approved/rejected -> CLI 结果。
+- 为状态枚举增加仅供展示的中文阶段名称；状态转移日志、失败日志、最终轨迹同时输出中文说明和稳定的英文状态值，不改变内部状态机契约。
 - 配置与依赖：标准库 Enum/dataclass，无新增依赖；fixture 本地化。
 
 ## 增量演进
@@ -30,5 +31,11 @@
 ## 验证计划
 
 - 针对性测试命令：`PYTHONPATH=. .venv/bin/python -m unittest discover -s tests -v`。
+- 集成测试断言批准/拒绝轨迹和非法转移日志均包含中文说明与英文状态值。
 - 启动脚本/运行检查：`bash -n run.sh`，并使用 mock 输入分别观察批准与拒绝轨迹。
 - 如修改继承行为，需要执行的父课回归测试：Lesson 04 离线单测。
+
+## 验证结果
+
+- Lesson 14 全套离线测试：30 项通过。
+- 修改的 Python 文件：`get_errors` 未发现错误；`git diff --check` 通过。

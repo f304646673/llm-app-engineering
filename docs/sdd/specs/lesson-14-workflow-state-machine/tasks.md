@@ -14,12 +14,16 @@
 - [x] 将入口精简为单笔退款请求，展示状态轨迹、决定及原因。
 - [x] 删除 Context、Session、Memory、RAG 和旧通用客服流程测试。
 - [x] 更新 README、DESIGN_NOTES 和单次 Workflow 集成测试。
+- [x] 为状态展示补充中文阶段含义，同时保留机器状态值。
+- [x] 更新 README/DESIGN_NOTES 示例，并测试正常及非法转移日志的可读性。
 
 ## 验证
 
-- [x] Lesson 14：`PYTHONPATH=. .venv/bin/python -m unittest discover -s tests -v`，28 项通过。
+- [x] Lesson 14：`PYTHONPATH=. .venv/bin/python -m unittest discover -s tests -v`，30 项通过。
 - [x] Lesson 04 父课：`PYTHONPATH=. .venv/bin/python -m unittest discover -s tests -v`，26 项通过。
 - [x] `bash -n run.sh` 与 `test -x run.sh`：通过。
 - [x] 离线覆盖批准/拒绝、非法状态转移、工具事实回退、Loop 上限及 CLI 状态轨迹。
+- [x] 测试批准轨迹和非法转移日志同时呈现中文阶段含义及英文状态值。
 - [x] Python 文件不再导入 Session、Memory、RAG 或其他 Lesson 源码。
+- [x] `get_errors`：修改的 Python 文件未发现错误。
 - [x] `git diff --check`：通过。

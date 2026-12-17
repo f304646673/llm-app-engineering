@@ -113,11 +113,17 @@ class RefundWorkflowTests(unittest.TestCase):
                 machine.transition(RefundState.PENDING)
 
         log_output = output.getvalue()
-        self.assertIn("退款状态转移失败 pending -> evaluating", log_output)
-        self.assertIn("退款状态转移 pending -> investigating", log_output)
-        first_failure = log_output.index("pending -> evaluating")
-        valid_transition = log_output.index("pending -> investigating")
-        second_failure = log_output.index("investigating -> pending")
+        self.assertIn(
+            "退款状态转移失败 pending（待处理） -> evaluating（按退款规则审核）",
+            log_output,
+        )
+        self.assertIn(
+            "退款状态转移 pending（待处理） -> investigating（调查订单）",
+            log_output,
+        )
+        first_failure = log_output.index("pending（待处理） -> evaluating")
+        valid_transition = log_output.index("pending（待处理） -> investigating")
+        second_failure = log_output.index("investigating（调查订单） -> pending")
         self.assertLess(
             first_failure,
             valid_transition,

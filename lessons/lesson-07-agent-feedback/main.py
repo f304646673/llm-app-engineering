@@ -4,6 +4,7 @@ import sys
 from app.config import ConfigurationError, Settings
 from app.context import ContextBudgetError, ContextBuilder
 from app.console import configure_logging
+from app.demo import correction_limit, scenario_instructions
 from app.feedback import CorrectionLimitError, FinalResponseValidationError
 from app.model import ModelAPIError, ModelClient
 from app.output import OutputValidationError
@@ -27,15 +28,24 @@ def main() -> int:
         成功时返回 0，输入或配置错误时返回 2，模型/任务失败时返回 1。
     """
     configure_logging(os.environ.get("LLM_LOG_LEVEL", "INFO").upper())
+    task = input("Task: ").strip()
+    if not task:
+        print("Please enter a task.", file=sys.stderr)
+        return 2
+
+    demo_scenario = None
+    if task.startswith("/demo"):
+        arguments = task.split()
+        if len(arguments) != 2 or arguments[1] not in {"1", "2", "3"}:
+            print("Usage: /demo [1|2|3]", file=sys.stderr)
+            return 2
+        demo_scenario = int(arguments[1])
+        task = "Find the shipping status for ORD-1001"
+
     try:
         settings = Settings.from_env()
     except ConfigurationError as error:
         print(f"Configuration error: {error}", file=sys.stderr)
-        return 2
-
-    task = input("Task: ").strip()
-    if not task:
-        print("Please enter a task.", file=sys.stderr)
         return 2
 
     try:
@@ -43,20 +53,28 @@ def main() -> int:
         agent = PlanningAgent(
             max_steps=6,
             context_budget=context_budget,
-            max_corrections=2,
+            max_corrections=correction_limit(demo_scenario)
+            if demo_scenario is not None
+            else 2,
         )
     except ValueError as error:
         print(f"Invalid agent context budget: {error}", file=sys.stderr)
         return 2
 
+    instructions = PLANNING_INSTRUCTIONS
+    if demo_scenario is not None:
+        instructions += "\n\n" + scenario_instructions(demo_scenario)
+        print(f"[演示] LLM 场景 {demo_scenario}，模型将尝试按场景指令运行。")
+    client = ModelClient(settings)
+
     tool_registry = ToolRegistry()
     context_builder = ContextBuilder(
-        instructions=PLANNING_INSTRUCTIONS,
+        instructions=instructions,
         background=tool_registry.descriptions(),
     )
     try:
         result = agent.run(
-            ModelClient(settings),
+            client,
             context_builder.build_messages(task),
             tool_registry,
         )

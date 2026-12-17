@@ -55,19 +55,26 @@ PYTHONPATH=. .venv/bin/python -m unittest discover -s tests -v
 
 ## 代表性交互
 
-模型回答属于非确定输出，下面仅展示可能结果。稳定的验收点是：实际待发 system 消息包含命中的片段和 `[shipping-tracking]` 来源，user 消息是本次问题，回答后显示同一来源；未命中时不显示伪造来源。
+模型回答属于非确定输出，下面仅展示可能结果。检索过程本身是本地确定性逻辑：查询会转换为小写词项，按查询词与文档词项交集数量打分，分数相同按来源 ID 字典序排列，再截取 top-k（2）。
 
 ```text
 Question: How do I track my order?
+[流程] RAG 检索开始：query="How do I track my order?"；query_terms=["do", "how", "i", "my", "order", "track"]；knowledge_documents=4；top_k=2；score=unique query/document term overlap
+[流程] RAG 候选：rank=1；source=shipping-tracking；score=2；matched_terms=["order", "track"]；selected=yes
+[流程] RAG 已选择证据：source=shipping-tracking；text="Orders can be tracked from the shipping confirmation email using the tracking link. Tracking updates may take up to 24 hours to appear."
+[流程] RAG 候选：rank=2；source=returns-policy；score=1；matched_terms=["order"]；selected=yes
+[流程] RAG 已选择证据：source=returns-policy；text="Unused items can be returned within 30 days of delivery. The original order number is required to start a return."
+[流程] RAG 候选：rank=3；source=shipping-cost；score=1；matched_terms=["order"]；selected=no
+[流程] RAG 检索完成：matched_candidates=3；selected_documents=2
 [LLM上下文] 第 1 次 LLM 上下文消息[1/2] role=system content="... [shipping-tracking] ..."
 [LLM上下文] 第 1 次 LLM 上下文消息[2/2] role=user content="How do I track my order?"
 [流程] 第 1 次 LLM 请求开始，当前上下文消息数=2
 [LLM响应] 第 1 次 LLM 响应 content="..."
 Assistant: ...
-Sources: shipping-tracking
+Sources: shipping-tracking, returns-policy
 ```
 
-流程日志在请求前以青色 `[LLM上下文]` 逐条显示实际待发消息，模型返回后以绿色 `[LLM响应]` 同步显示归一文本；检索与其他执行事件使用洋红色 `[流程]`。TTY 下逐条刷新，重定向时保留标签但不含 ANSI 控制码。上下文日志可能包含用户输入和产品资料，仅用于当前终端观察，不写入新的日志文件。
+`rank=3` 的 shipping-cost 虽然有一个匹配词，但被 top-k 排除；产品质保没有匹配词，因此不会成为候选。被选中的两段正文会以 `[source] text` 放进 system 背景，最终来源列表使用同一批来源。输入 `zzzzquux no-match-token` 会记录 `RAG 未命中`，上下文不注入检索资料，也不显示来源行。检索事件使用洋红色 `[流程]`，实际待发消息使用青色 `[LLM上下文]`，模型返回文本使用绿色 `[LLM响应]`；TTY 下逐条刷新，重定向时保留标签但不含 ANSI 控制码。日志输出会遮盖配置中的 API key。
 
 ## 课程演进
 
