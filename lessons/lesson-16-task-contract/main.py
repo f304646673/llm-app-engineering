@@ -7,13 +7,20 @@ from app.console import configure_logging
 from app.model import ModelAPIError, ModelClient
 from app.output import OutputValidationError
 from app.planning import PlanningAgent, PlanningLoopError, PlanningProtocolError
-from app.task import TaskContractBuilder
+from app.task import (
+    IntakeInputError,
+    IntakeLimitError,
+    IntakeProtocolError,
+    TaskIntake,
+    UnsupportedTaskError,
+)
 from app.tools import ToolExecutionError, ToolProtocolError, ToolRegistry
 
 PLANNING_INSTRUCTIONS = (
     "You are a customer-support Agent that completes the user's task using available tools. "
     "Return only a JSON plan with type=plan, a non-empty goal, and a non-empty steps array; "
-    "each step must contain description, tool, and arguments. Put the next action first. "
+    "each step must contain description, tool, and arguments. Use only tools listed "
+    "in the task contract. Put the next action first. "
     "Revise the plan using each tool observation. When the task is complete, return a final "
     "JSON object with type=final, category, summary, and sources. Cite the tools used. "
     "Never invent tool results."
@@ -38,33 +45,34 @@ def main() -> int:
         print("Please enter a task.", file=sys.stderr)
         return 2
 
-    contract_builder = TaskContractBuilder()
+    tool_registry = ToolRegistry()
+    model_client = ModelClient(settings)
     try:
-        contract = contract_builder.build(request)
-        if contract is None:
-            print("A valid order ID is required for an order or shipping task.")
-            clarification = input("Order ID (for example ORD-1001): ").strip()
-            contract = contract_builder.build(
-                f"{request}\nClarification: {clarification}"
-            )
-        if contract is None:
-            print("Could not build a complete task contract.", file=sys.stderr)
-            return 2
-    except ValueError as error:
-        print(f"Invalid task contract: {error}", file=sys.stderr)
+        contract = TaskIntake().collect(model_client, request, tool_registry)
+    except ModelAPIError as error:
+        print(f"Task intake model request failed: {error}", file=sys.stderr)
+        return 1
+    except (
+        IntakeInputError,
+        IntakeLimitError,
+        IntakeProtocolError,
+        UnsupportedTaskError,
+        ValueError,
+    ) as error:
+        print(f"Task intake failed: {error}", file=sys.stderr)
         return 2
 
-    tool_registry = ToolRegistry()
+    planning_registry = ToolRegistry(allowed_tools=contract.tools)
     context_builder = ContextBuilder(
         instructions=PLANNING_INSTRUCTIONS,
-        background=tool_registry.descriptions(),
+        background=planning_registry.descriptions(),
     )
     planning_agent = PlanningAgent(max_steps=6)
     try:
         result = planning_agent.run(
-            ModelClient(settings),
+            model_client,
             context_builder.build_messages(contract.to_prompt()),
-            tool_registry,
+            planning_registry,
         )
     except ModelAPIError as error:
         print(f"Model request failed: {error}", file=sys.stderr)

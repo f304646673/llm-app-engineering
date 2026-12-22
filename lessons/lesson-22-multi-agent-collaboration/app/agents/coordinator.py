@@ -6,6 +6,8 @@ from typing import Dict, List, Optional, Sequence
 from app.console import print_process
 from app.task import TaskContract
 from app.tools import ToolExecutionError, ToolRegistry
+from app.tools.protocol import ToolProtocolError
+from app.agents.worker import WorkerToolCaller
 
 
 class AgentMergeConflict(ValueError):
@@ -126,6 +128,14 @@ class CoordinatorResult:
 class AgentCoordinator:
     """按依赖顺序委派订单与配送查询并安全合并结果。"""
 
+    def __init__(self, worker_caller: Optional[WorkerToolCaller] = None):
+        """初始化协调器及可选的角色化模型 worker。
+
+        Args:
+            worker_caller: 提出受限工具调用的 LLM worker；缺省时使用确定性演示行为。
+        """
+        self.worker_caller = worker_caller
+
     def decompose(self, contract: TaskContract) -> List[Subtask]:
         """将带订单 ID 的任务契约拆成两个有依赖的专业子任务。
 
@@ -179,9 +189,12 @@ class AgentCoordinator:
         if not isinstance(resolved_task_id, str) or not resolved_task_id.strip():
             raise ValueError("task_id must be non-empty text")
 
-        order_handoff = self._run_order(subtasks[0], contract, registry, resolved_task_id)
+        order_handoff = self._run_order(
+            subtasks[0], contract, registry, resolved_task_id, self.worker_caller
+        )
         shipping_handoff = self._run_shipping(
-            subtasks[1], contract, order_handoff, registry, resolved_task_id
+            subtasks[1], contract, order_handoff, registry, resolved_task_id,
+            self.worker_caller,
         )
         handoffs = [order_handoff, shipping_handoff]
         merged_claims, merged_sources = self.merge_handoffs(handoffs, resolved_task_id)
@@ -233,6 +246,7 @@ class AgentCoordinator:
         contract: TaskContract,
         registry: ToolRegistry,
         task_id: str,
+        worker_caller: Optional[WorkerToolCaller] = None,
     ) -> AgentHandoff:
         """运行订单专责并返回带来源的结构化 handoff。
 
@@ -252,7 +266,20 @@ class AgentCoordinator:
             f"委派 worker={subtask.worker} objective={subtask.objective} "
             f"input={subtask.input_data}"
         )
-        result = registry.execute("lookup_order", subtask.input_data)
+        if worker_caller is None:
+            tool_name = "lookup_order"
+            tool_arguments = subtask.input_data
+        else:
+            action = worker_caller.request_tool(
+                subtask.worker,
+                subtask.objective,
+                contract,
+                subtask.input_data,
+                "lookup_order",
+            )
+            tool_name = action.name
+            tool_arguments = action.arguments
+        result = registry.execute(tool_name, tool_arguments)
         print_process(f"worker={subtask.worker} tool=lookup_order result={result}")
         if not result.get("found"):
             return AgentHandoff(
@@ -278,6 +305,7 @@ class AgentCoordinator:
         order_handoff: AgentHandoff,
         registry: ToolRegistry,
         task_id: str,
+        worker_caller: Optional[WorkerToolCaller] = None,
     ) -> AgentHandoff:
         """只使用订单 handoff 中实际提供的 tracking number 查询配送。
 
@@ -307,7 +335,20 @@ class AgentCoordinator:
             f"委派 worker={subtask.worker} objective={subtask.objective} "
             f"input={input_data}"
         )
-        result = registry.execute("lookup_shipment", input_data)
+        if worker_caller is None:
+            tool_name = "lookup_shipment"
+            tool_arguments = input_data
+        else:
+            action = worker_caller.request_tool(
+                subtask.worker,
+                subtask.objective,
+                contract,
+                input_data,
+                "lookup_shipment",
+            )
+            tool_name = action.name
+            tool_arguments = action.arguments
+        result = registry.execute(tool_name, tool_arguments)
         print_process(f"worker={subtask.worker} tool=lookup_shipment result={result}")
         if not result.get("found"):
             return AgentHandoff(

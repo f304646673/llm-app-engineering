@@ -1,9 +1,14 @@
 import json
+import os
 import sys
 
 from app.agents import AgentCoordinator, AgentMergeConflict
+from app.agents.worker import LLMWorker
+from app.config import ConfigurationError, Settings
+from app.console import configure_logging
+from app.model import ModelAPIError, ModelClient
 from app.task import TaskContractBuilder
-from app.tools import ToolExecutionError, ToolRegistry
+from app.tools import ToolExecutionError, ToolProtocolError, ToolRegistry
 
 
 DEMO_REQUEST = "Find shipping status for ORD-1001"
@@ -22,6 +27,7 @@ def main(argv=None) -> int:
     if arguments not in ([], ["--demo"]):
         print("Usage: ./run.sh [--demo]", file=sys.stderr)
         return 2
+    configure_logging(os.environ.get("LLM_LOG_LEVEL", "INFO").upper())
 
     request = DEMO_REQUEST if arguments == ["--demo"] else input("Task: ").strip()
     if not request:
@@ -40,8 +46,24 @@ def main(argv=None) -> int:
             return 2
         print(contract.to_prompt())
 
-        result = AgentCoordinator().run(contract, ToolRegistry())
-    except (AgentMergeConflict, ToolExecutionError, ValueError) as error:
+        if arguments == ["--demo"]:
+            coordinator = AgentCoordinator()
+        else:
+            settings = Settings.from_env()
+            coordinator = AgentCoordinator(LLMWorker(ModelClient(settings)))
+        result = coordinator.run(contract, ToolRegistry())
+    except ConfigurationError as error:
+        print(f"Configuration error: {error}", file=sys.stderr)
+        return 2
+    except ModelAPIError as error:
+        print(f"Model request failed: {error}", file=sys.stderr)
+        return 1
+    except (
+        AgentMergeConflict,
+        ToolExecutionError,
+        ToolProtocolError,
+        ValueError,
+    ) as error:
         print(f"Agent coordination failed: {error}", file=sys.stderr)
         return 1
 

@@ -40,5 +40,11 @@ if [[ ! -x "$PYTHON" ]] || ! "$PYTHON" -c 'import socket' >/dev/null 2>&1; then
     fi
 fi
 
+if [[ -f "$REPO_ROOT/.local/.env" ]]; then
+    set -a
+    source "$REPO_ROOT/.local/.env"
+    set +a
+fi
+
 cd "$LESSON_DIR"
 exec "$PYTHON" main.py "$@"

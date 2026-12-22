@@ -22,4 +22,5 @@ Lesson 17 是唯一源码起点。adapter 将 Server 工具列表映射到 Lesso
 
 - 单测覆盖 JSON-RPC request/response、协议错误和工具结果。
 - 集成测试验证 initialize→list→call 顺序及一次候选调用。
+- 首次启动时自动创建 `.venv`；本课无第三方依赖，创建不可用时回退系统 Python。
 - `bash -n run.sh`、`test -x run.sh`、`git diff --check`。

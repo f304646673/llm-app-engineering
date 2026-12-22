@@ -3,11 +3,22 @@ set -euo pipefail
 
 LESSON_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "$LESSON_DIR/../.." && pwd)"
-PYTHON="$LESSON_DIR/.venv/bin/python"
+VENV_DIR="$LESSON_DIR/.venv"
+PYTHON="$VENV_DIR/bin/python"
+SYSTEM_PYTHON="$(command -v python3 || command -v python || true)"
 
-if [[ ! -x "$PYTHON" ]]; then
-    printf 'Virtual environment not found. Create it with: python -m venv .venv\n' >&2
+if [[ -z "$SYSTEM_PYTHON" ]]; then
+    printf 'Python 3 was not found. Install Python 3 and retry.\n' >&2
     exit 2
+fi
+
+if [[ ! -x "$PYTHON" ]] || ! "$PYTHON" -c 'import socket' >/dev/null 2>&1; then
+    if "$SYSTEM_PYTHON" -m venv "$VENV_DIR" >/dev/null 2>&1; then
+        PYTHON="$VENV_DIR/bin/python"
+    else
+        PYTHON="$SYSTEM_PYTHON"
+        printf 'Warning: Python venv support is unavailable; using system Python because this lesson has no third-party dependencies.\n' >&2
+    fi
 fi
 
 if [[ -f "$REPO_ROOT/.local/.env" ]]; then

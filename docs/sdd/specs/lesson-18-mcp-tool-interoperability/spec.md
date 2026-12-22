@@ -36,6 +36,7 @@ Lesson 17 的工具发现和调用使用本地约定；接入不同工具服务�
 - **AC-2：** Server 工具清单可转换成 Lesson 17 的候选描述，任务选择结果与本地目录行为相同。
 - **AC-3：** tools/call 返回的结构化内容传回现有执行接口；未知方法、错误响应和无效结果明确失败。
 - **AC-4：** 全部测试离线运行，不启动外部服务。
+- **AC-5：** 首次运行 `run.sh` 会自动创建 `.venv`；平台不支持创建虚拟环境时，因本课无第三方依赖而回退系统 Python。
 
 ## 约束
 
@@ -47,4 +48,5 @@ Lesson 17 的工具发现和调用使用本地约定；接入不同工具服务�
 
 - `PYTHONPATH=. .venv/bin/python -m unittest discover -s tests -v`
 - `bash -n run.sh`、`test -x run.sh`。
+- 在没有 `.venv` 的临时课程副本中运行 `./run.sh`，确认环境自动创建并进入既有配置检查。
 - 使用 mock transport 检查真实 JSON-RPC 请求顺序和结果映射。

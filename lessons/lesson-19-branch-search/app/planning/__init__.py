@@ -11,6 +11,12 @@ from app.planning.branch_search import (
     BranchSearchResult,
     RouteEnvironment,
 )
+from app.planning.ranking import (
+    BranchRanker,
+    BranchRankingError,
+    ModelBranchRanker,
+    parse_branch_order,
+)
 
 __all__ = [
     "PlanProposal",
@@ -19,6 +25,10 @@ __all__ = [
     "BranchSearchAgent",
     "BranchSearchResult",
     "RouteEnvironment",
+    "BranchRanker",
+    "BranchRankingError",
+    "ModelBranchRanker",
+    "parse_branch_order",
     "PlanningAgent",
     "PlanningLoopError",
     "PlanningProtocolError",

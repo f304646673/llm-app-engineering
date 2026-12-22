@@ -228,11 +228,11 @@ class PlanningFlowTests(unittest.TestCase):
         """验证 CLI 公开候选计划、失败分支回退与最终验收路线。"""
         stdout = StringIO()
         with redirect_stdout(stdout):
-            result = main()
+            result = main(["--demo"])
 
         self.assertEqual(result, 0)
         output = stdout.getvalue()
-        self.assertIn("Task contract", output)
+        self.assertIn("Task:", output)
         self.assertIn("恢复状态 closed_road -> depot", output)
         self.assertIn("Accepted route: regional -> last_mile", output)
 

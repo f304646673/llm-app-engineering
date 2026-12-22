@@ -1,11 +1,14 @@
+import json
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from app.agents import AgentCoordinator, AgentHandoff, AgentMergeConflict
+from app.agents.worker import LLMWorker
+from app.model import ModelClient
 from app.task import TaskContractBuilder
-from app.tools import ToolRegistry
+from app.tools import ToolProtocolError, ToolRegistry
 from main import main
 
 
@@ -71,6 +74,88 @@ class AgentCoordinatorTests(unittest.TestCase):
         self.assertEqual(result.handoffs[1].status, "skipped")
         self.assertEqual(registry.shipment_calls, 0)
         self.assertNotIn("shipping.status", result.claims)
+
+    def test_llm_workers_use_role_context_and_real_handoff_input(self):
+        """验证两个角色模型按依赖顺序调用并传递工具返回的物流单号。"""
+        client = Mock(spec=ModelClient)
+        client.complete.side_effect = [
+            json.dumps(
+                {
+                    "type": "tool_call",
+                    "name": "lookup_order",
+                    "arguments": {"order_id": "ORD-1001"},
+                }
+            ),
+            json.dumps(
+                {
+                    "type": "tool_call",
+                    "name": "lookup_shipment",
+                    "arguments": {"tracking_number": "TRK-1001"},
+                }
+            ),
+        ]
+        coordinator = AgentCoordinator(LLMWorker(client))
+
+        result = coordinator.run(self.contract, ToolRegistry(), task_id="task-llm")
+
+        self.assertEqual(result.status, "completed")
+        self.assertEqual(client.complete.call_count, 2)
+        first_messages = client.complete.call_args_list[0].args[0]
+        second_messages = client.complete.call_args_list[1].args[0]
+        self.assertIn("order specialist Agent", first_messages[0]["content"])
+        self.assertIn("shipping specialist Agent", second_messages[0]["content"])
+        self.assertIn('"tracking_number": "TRK-1001"', second_messages[1]["content"])
+        self.assertEqual(result.handoffs[1].input_data, {"tracking_number": "TRK-1001"})
+        self.assertEqual(result.sources, ["lookup_order", "lookup_shipment"])
+
+    def test_invalid_llm_tool_request_is_rejected_before_execution(self):
+        """验证订单 Agent 请求未授权工具或篡改参数时不执行任何工具。"""
+        invalid_responses = [
+            json.dumps(
+                {
+                    "type": "tool_call",
+                    "name": "lookup_shipment",
+                    "arguments": {"tracking_number": "TRK-1001"},
+                }
+            ),
+            json.dumps(
+                {
+                    "type": "tool_call",
+                    "name": "lookup_order",
+                    "arguments": {"order_id": "ORD-1002"},
+                }
+            ),
+        ]
+
+        for response in invalid_responses:
+            with self.subTest(response=response):
+                client = Mock(spec=ModelClient)
+                client.complete.return_value = response
+                registry = Mock(wraps=ToolRegistry())
+                coordinator = AgentCoordinator(LLMWorker(client))
+                with self.assertRaises(ToolProtocolError):
+                    coordinator.run(self.contract, registry, task_id="task-invalid")
+                registry.execute.assert_not_called()
+
+    def test_missing_handoff_input_skips_the_second_llm_worker(self):
+        """验证订单工具未返回 tracking number 时不调用配送模型 worker。"""
+        client = Mock(spec=ModelClient)
+        client.complete.return_value = json.dumps(
+            {
+                "type": "tool_call",
+                "name": "lookup_order",
+                "arguments": {"order_id": "ORD-1001"},
+            }
+        )
+        coordinator = AgentCoordinator(LLMWorker(client))
+
+        result = coordinator.run(
+            self.contract, TrackinglessRegistry(), task_id="task-no-tracking"
+        )
+
+        self.assertEqual(result.status, "partial")
+        self.assertEqual(result.handoffs[1].status, "skipped")
+        self.assertEqual(client.complete.call_count, 1)
 
     def test_rejects_conflicting_claim_values(self):
         """验证同名 claim 的矛盾值明确拒绝且不覆盖旧值。"""

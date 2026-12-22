@@ -228,6 +228,15 @@ class PlanningFlowTests(unittest.TestCase):
         """验证计划依据工具观察修订并在单次任务中完成。"""
         client = Mock(spec=ModelClient)
         model_responses = [
+            json.dumps(
+                {
+                    "status": "ready",
+                    "goal": "Track ORD-1001",
+                    "tools": ["lookup_order", "lookup_shipment"],
+                    "known_information": {"order_id": "ORD-1001"},
+                    "assumptions": [],
+                }
+            ),
             _plan(
                 "Track ORD-1001",
                 "Find the order tracking number",
@@ -249,7 +258,12 @@ class PlanningFlowTests(unittest.TestCase):
             """检查每次模型调用前实际上下文已按序输出。"""
             visible_output = stdout.getvalue()
             context_start = visible_output.rindex("LLM 上下文组装完成")
-            request_start = visible_output.rindex("LLM 请求开始")
+            request_marker = (
+                "任务 intake 请求开始"
+                if "task-intake assistant" in messages[0]["content"]
+                else "LLM 请求开始"
+            )
+            request_start = visible_output.rindex(request_marker)
             self.assertLess(context_start, request_start)
             request_context = visible_output[context_start:request_start]
             for index, message in enumerate(messages, start=1):
@@ -273,17 +287,18 @@ class PlanningFlowTests(unittest.TestCase):
 
         self.assertEqual(result, 0)
         output = stdout.getvalue()
-        context_start = output.index("第 1 次 LLM 上下文组装完成")
-        request_start = output.index("第 1 次 LLM 请求开始", context_start)
-        request_context = output[context_start:request_start]
-        self.assertIn('上下文消息[1/2] role=system content=', request_context)
-        self.assertIn(
-            '上下文消息[2/2] role=user content="Task contract:',
-            request_context,
+        planning_messages = client.complete.call_args_list[1].args[0]
+        contract_message = next(
+            message["content"]
+            for message in planning_messages
+            if message["role"] == "user"
         )
-        self.assertIn('\\"goal\\": \\"Track ORD-1001\\"', request_context)
-        self.assertIn('\\"success_criteria\\"', request_context)
-        self.assertNotIn("\033[", request_context)
+        self.assertIn('"goal": "Track ORD-1001"', contract_message)
+        self.assertIn('"success_criteria"', contract_message)
+        self.assertLess(
+            output.index("任务契约已校验完成"),
+            output.index("第 1 次 LLM 请求开始"),
+        )
         milestones = [
             "LLM 响应解析为计划：goal=Track ORD-1001；下一工具=lookup_order",
             "调用工具 lookup_order",
@@ -297,7 +312,7 @@ class PlanningFlowTests(unittest.TestCase):
         self.assertNotIn("Tool called: ", output)
         self.assertIn("Summary: Order ORD-1001 is in transit.", output)
         self.assertNotIn("Agent planning failed", stderr.getvalue())
-        self.assertEqual(client.complete.call_count, 3)
+        self.assertEqual(client.complete.call_count, 4)
 
 
 if __name__ == "__main__":

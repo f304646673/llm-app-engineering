@@ -61,6 +61,18 @@ class ToolProtocolTests(unittest.TestCase):
 class ToolRegistryTests(unittest.TestCase):
     """验证工具注册表只执行已知且参数正确的本地工具。"""
 
+    def test_task_contract_restricts_available_tools(self):
+        """验证工具白名单同时限制描述、契约和实际执行。"""
+        registry = ToolRegistry(allowed_tools=["lookup_order"])
+
+        self.assertEqual(
+            [contract["name"] for contract in registry.task_contracts()],
+            ["lookup_order"],
+        )
+        self.assertNotIn("lookup_shipment", registry.descriptions())
+        with self.assertRaisesRegex(ToolExecutionError, "not allowed by the task contract"):
+            registry.execute("lookup_shipment", {"tracking_number": "TRK-1001"})
+
     def test_returns_known_order_or_not_found_result(self):
         """验证已知订单返回记录，格式有效但不存在的订单明确未找到。"""
         registry = ToolRegistry()

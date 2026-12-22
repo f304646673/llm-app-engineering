@@ -21,4 +21,5 @@ Lesson 03 是唯一源码起点。Lesson 16 只提供任务文本契约，不成
 ## 验证计划
 
 - 离线测试候选筛选、执行白名单和 mock CLI 上下文。
+- 首次启动时自动创建 `.venv`；本课无第三方依赖，创建不可用时回退系统 Python。
 - `bash -n run.sh`、`test -x run.sh`、`git diff --check`。

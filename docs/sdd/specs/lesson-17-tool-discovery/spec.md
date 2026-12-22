@@ -37,6 +37,7 @@ Lesson 03 的工具说明固定写入上下文；工具数量增长后，Agent �
 - **AC-3：** mock CLI 首轮请求包含任务对应的发现工具，且候选集差异影响实际上下文。
 - **AC-4：** 未注册工具即使模型请求也被执行边界拒绝。
 - **AC-5：** 离线测试无需 API Key。
+- **AC-6：** 首次运行 `run.sh` 会自动创建 `.venv`；平台不支持创建虚拟环境时，因本课无第三方依赖而回退系统 Python。
 
 ## 约束
 
@@ -48,4 +49,5 @@ Lesson 03 的工具说明固定写入上下文；工具数量增长后，Agent �
 
 - `PYTHONPATH=. .venv/bin/python -m unittest discover -s tests -v`
 - `bash -n run.sh`、`test -x run.sh`。
+- 在没有 `.venv` 的临时课程副本中运行 `./run.sh`，确认环境自动创建并进入既有配置检查。
 - 检查不同任务候选集和 CLI 首轮上下文。
