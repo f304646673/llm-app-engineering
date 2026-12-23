@@ -61,7 +61,13 @@ python -m unittest discover -s tests -v
 	./run.sh
 	```
 
-3. 在 `You:` 提示后输入一条问题，例如 `What can you help me with?`。配置和网络正常时会看到 `Assistant: ...`；未配置 Key 时会看到配置错误，模型不可用时会看到请求失败信息。回答正文由模型生成，每次可能不同。
+3. 在 `You:` 提示后输入下面这条具体请求：
+
+	```text
+	What does a large language model do? Explain it in one sentence.
+	```
+
+	配置和网络正常时会看到 `Assistant: ...`，其中是模型生成的一句话解释；未配置 Key 时会看到配置错误，模型服务不可用时会看到请求失败信息。回答正文由模型生成，每次可能不同。
 
 本课是主线起点，没有前一课可对比。步骤刻意只发送一条 user 消息，用最小流程验证配置、模型请求和文本响应边界。核心主线下一课 Lesson 01 加入 Context；Session 与 Memory 则从 Lesson 01 分出，属于按需选择的扩展课程。
 

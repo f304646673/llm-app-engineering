@@ -51,7 +51,13 @@ cd lessons/lesson-20-experience-governance
 ./run.sh
 ```
 
-首次进入完整流程时输入一个可查询物流的任务，只有成功完成工具调用并通过 final 来源检查后才会写入或治理经验。模型/API 失败不会触发经验更新。
+在 `Task:` 提示处输入一条可直接运行的物流查询任务：
+
+```text
+Find shipping status for ORD-1001
+```
+
+只有成功完成工具调用并通过 final 来源检查后才会写入或治理经验；模型/API 失败不会触发经验更新。
 
 ## 代表性交互与预期结果
 

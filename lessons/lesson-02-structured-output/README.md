@@ -50,9 +50,9 @@ python -m venv .venv
 示例交互：
 
 ```text
-You: Classify this customer request
+You: I received the wrong color in my order. What should I do?
 Category: support
-Summary: The customer is asking for help with an order.
+Summary: The customer received an incorrect item color and wants help resolving the issue.
 Sources: None
 ```
 

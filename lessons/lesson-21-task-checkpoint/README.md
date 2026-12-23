@@ -47,6 +47,14 @@ cd lessons/lesson-21-task-checkpoint
 ./run.sh
 ```
 
+在 `Task >` 提示处输入要执行的具体任务，例如：
+
+```text
+Find shipping status for ORD-1001
+```
+
+程序会为任务生成并显示 task ID；后续可用同一 ID 运行上面的 `--resume` 命令。
+
 对话中提交任务后，程序显示 `Checkpoint task ID: ...`。进程意外退出或需要暂停后，用原 task ID 启动：
 
 ```bash
