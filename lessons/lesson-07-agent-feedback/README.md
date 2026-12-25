@@ -20,8 +20,6 @@ flowchart TD
     model --> check["校验 final 来源"]
     check -- "不匹配" --> final_feedback["反馈缺失或多余来源"]
     final_feedback --> bounded
-    check -- "通过" --> result["展示成功摘要与来源"]
-        check -- "通过" --> result["展示成功答复与来源"]
     check -- "通过" --> result["展示成功答复与来源"]
 ```
 
@@ -121,8 +119,6 @@ Sources: lookup_order
 /demo 3
 ```
 
-场景指令要求模型持续遗漏来源，且 Agent 只允许一次修正。若模型连续两次遗漏 `lookup_order`，Agent 会报额度错误并退出，不打印成功摘要：
-场景指令要求模型持续遗漏来源，且 Agent 只允许一次修正。若模型连续两次遗漏 `lookup_order`，Agent 会报额度错误并退出，不展示成功答复：
 场景指令要求模型持续遗漏来源，且 Agent 只允许一次修正。若模型连续两次遗漏 `lookup_order`，Agent 会报额度错误并退出，不展示成功答复：
 
 ```text
@@ -145,16 +141,11 @@ Agent feedback failed: maximum correction attempts reached (1): missing tool sou
 Find the shipping status for ORD-1001
 ```
 
-成功摘要只在来源检查通过后展示。运行时完整保留当前任务消息；`max_steps` 限制模型决策轮数，`max_corrections` 限制可修正错误次数。
-最终答复只在来源检查通过后展示。运行时完整保留当前任务消息；`max_steps` 限制模型决策轮数，`max_corrections` 限制可修正错误次数。
 最终答复只在来源检查通过后展示。运行时完整保留当前任务消息；`max_steps` 限制模型决策轮数，`max_corrections` 限制可修正错误次数。
 
 ## 课程演进
 
 Lesson 07 的唯一代码起点是 Lesson 05。它选择性延续计划/重规划、ContextBuilder、模型/输出契约、工具注册表和实时日志，并新增结构化反馈、final 来源检查和独立修正预算。Lesson 06 的上下文压缩仍是独立主题，不复制其 AgentContextManager；本课以有界决策和修正次数限制消息增长。
-
-本课不沉淀跨任务经验，也不判断自然语言摘要是否语义正确。后续 Lesson 15 从已验证轨迹提炼可复用经验，解决相似任务重复犯错的问题。
-本课不沉淀跨任务经验，也不判断最终答复内容的语义真实性。后续 Lesson 15 从已验证轨迹提炼可复用经验，解决相似任务重复犯错的问题。
 本课不沉淀跨任务经验，也不判断最终答复内容的语义真实性。后续 Lesson 15 从已验证轨迹提炼可复用经验，解决相似任务重复犯错的问题。
 
 ## 非目标
