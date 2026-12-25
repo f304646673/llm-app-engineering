@@ -2,7 +2,7 @@
 
 ## 相较代码起点的增量
 
-唯一代码起点是 Lesson 07。保留其有界计划/反馈循环、工具注册表、上下文构造、模型客户端和 final 来源检查；新增 `app/memory/experience.py`，将成功轨迹压缩为后续任务可检索的通用执行偏好。Lesson 12 仅提供本地 JSON 原子替换的契约参考，不复制其用户事实存储代码。
+唯一代码起点是 Lesson 07。保留其有界计划/反馈循环、工具注册表、ContextBuilder、模型客户端和 final 来源检查；不承接 Lesson 06 的 AgentContextManager、字符预算或压缩状态。新增 `app/memory/experience.py`，将成功轨迹压缩为后续任务可检索的通用执行偏好。Lesson 12 仅提供本地 JSON 原子替换的契约参考，不复制其用户事实存储代码。
 
 ## 数据契约
 

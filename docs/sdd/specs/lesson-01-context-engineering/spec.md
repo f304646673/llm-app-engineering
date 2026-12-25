@@ -37,6 +37,9 @@ Lesson 00 能发送用户消息，但应用需要稳定的角色指令和任务�
 - **AC-4：** mock 日志测试验证 ContextBuilder 生成的完整消息先于模型调用展示，返回文本随后展示；TTY 颜色/flush、非 TTY 无 ANSI 和 API Key 不泄漏。
 - **AC-5：** 设计说明解释 ContextBuilder 的输入/输出及其不依赖供应商协议的职责边界。
 - **AC-6：** 离线测试验证长回复要求包含在发给 ModelClient 的 system 消息中；文档说明该要求由模型遵循提示词，并非程序端长度校验。
+- **AC-7：** 新增 `lessons/lesson-01-context-engineering/COURSE_GUIDE.md`，以适度口语化中文讲解 Context 核心流程、消息数据结构和关键代码；请求消息示例用注释区分程序预设的 system 内容与用户自定义输入；核心数据结构部分包含一条实际运行输入、对应的真实 system/user 消息内容及稍完整的模型 JSON 返回体，并标明应用核心读取字段；文末包含总结章节。
+- **AC-8：** 课程讲解文档的标题准确表达 Lesson 01 的核心主题，不使用无法体现本课内容的通用系列名；代码片段与本课当前实现一致。
+- **AC-9：** 讲解请求中 `system/user` 与返回中 `assistant` 的角色区别；解释响应示例当前 `finish_reason` 值的含义，并链接 Lesson 00 的详细说明及注明供应商差异。
 
 ## 通用实时流程日志
 

@@ -2,13 +2,13 @@
 
 ## 需求引子
 
-Lesson 06 已能在长任务中压缩上下文并保留目标、计划和工具观察，但工具调用失败或最终答复漏掉工具来源时，Agent 仍缺少有界的修正路径。本课将可诊断的工具错误和 final 检查结果作为下一次模型请求的反馈。
+Lesson 05 能根据工具观察调整计划，但工具调用失败或最终答复漏掉工具来源时，Agent 仍缺少有界的修正路径。本课直接扩展它的规划循环，将可诊断的工具错误和 final 检查结果作为下一次模型请求的反馈。Lesson 06 的上下文压缩是相邻能力，不是本课的代码依赖。
 
 ## 核心流程
 
 ```mermaid
 flowchart TD
-    task["输入一条任务"] --> context["Lesson 06 构造并管理上下文"]
+    task["输入一条任务"] --> context["Lesson 05 ContextBuilder 组装初始上下文"]
     context --> model["模型提出计划或 final"]
     model --> plan["执行计划中的首个工具"]
     plan --> error{"工具成功？"}
@@ -16,20 +16,22 @@ flowchart TD
     error -- "是" --> observe["记录工具观察"]
     tool_feedback --> bounded["在修正与决策预算内继续"]
     observe --> bounded
-    bounded --> context
+    bounded --> model
     model --> check["校验 final 来源"]
     check -- "不匹配" --> final_feedback["反馈缺失或多余来源"]
     final_feedback --> bounded
     check -- "通过" --> result["展示成功摘要与来源"]
+        check -- "通过" --> result["展示成功答复与来源"]
+    check -- "通过" --> result["展示成功答复与来源"]
 ```
 
-反馈只属于当前任务；网络/API 错误、无效计划协议和上下文预算错误不会被自动重试。修正次数与模型决策次数分别受限。
+反馈只属于当前任务；网络/API 错误和无效计划协议不会被自动重试。修正次数与模型决策次数分别受限，观察和反馈按消息追加到后续请求。
 
 ## 模块边界
 
 - `app/feedback/`：定义反馈记录、修正上限异常和 final 来源检查器。
-- `app/planning/engine.py`：延续 Lesson 06 的计划执行和重规划，在工具失败或 final 检查失败时驱动有限修正。
-- `app/context/`：延续上下文构造与压缩，保留目标、计划、工具观察和反馈。
+- `app/planning/engine.py`：延续 Lesson 05 的计划执行和重规划，在工具失败或 final 检查失败时驱动有限修正。
+- `app/context/`：只使用 Lesson 05 的 ContextBuilder 组装 system 规则、工具说明和任务，不包含上下文压缩。
 - `app/tools/`、`app/model/`、`app/output/`：延续工具注册表、模型客户端及结构化 final 契约。
 - `main.py`：接收一条任务并展示检查通过后的结果，不读写跨任务状态。
 
@@ -68,7 +70,7 @@ PYTHONPATH=. .venv/bin/python -m unittest discover -s tests -v
 ```
 
 ```text
-Task: /demo 1
+/demo 1
 ```
 
 场景指令要求模型先请求未知的 `unknown_tool`，收到工具错误后再改用 `lookup_order`。若模型遵循指令，运行中会看到：
@@ -91,7 +93,7 @@ Sources: lookup_order
 ```
 
 ```text
-Task: /demo 2
+/demo 2
 ```
 
 场景指令要求模型先返回缺少来源的 final，再根据校验反馈补齐来源。若模型遵循指令，运行中会看到：
@@ -116,10 +118,12 @@ Sources: lookup_order
 ```
 
 ```text
-Task: /demo 3
+/demo 3
 ```
 
 场景指令要求模型持续遗漏来源，且 Agent 只允许一次修正。若模型连续两次遗漏 `lookup_order`，Agent 会报额度错误并退出，不打印成功摘要：
+场景指令要求模型持续遗漏来源，且 Agent 只允许一次修正。若模型连续两次遗漏 `lookup_order`，Agent 会报额度错误并退出，不展示成功答复：
+场景指令要求模型持续遗漏来源，且 Agent 只允许一次修正。若模型连续两次遗漏 `lookup_order`，Agent 会报额度错误并退出，不展示成功答复：
 
 ```text
 [演示] LLM 场景 3，模型将尝试按场景指令运行。
@@ -138,16 +142,20 @@ Agent feedback failed: maximum correction attempts reached (1): missing tool sou
 ```
 
 ```text
-Task: Find the shipping status for ORD-1001
+Find the shipping status for ORD-1001
 ```
 
-成功摘要只在来源检查通过后展示。`AGENT_CONTEXT_MAX_CHARS` 可调整当前任务的上下文字符预算；预算过小时必要状态无法保留，任务会失败而不会静默丢弃状态。
+成功摘要只在来源检查通过后展示。运行时完整保留当前任务消息；`max_steps` 限制模型决策轮数，`max_corrections` 限制可修正错误次数。
+最终答复只在来源检查通过后展示。运行时完整保留当前任务消息；`max_steps` 限制模型决策轮数，`max_corrections` 限制可修正错误次数。
+最终答复只在来源检查通过后展示。运行时完整保留当前任务消息；`max_steps` 限制模型决策轮数，`max_corrections` 限制可修正错误次数。
 
 ## 课程演进
 
-Lesson 07 的唯一代码起点是 Lesson 06。它选择性延续计划/重规划、AgentContextManager、ContextBuilder、模型/输出契约、工具注册表和实时日志；没有复制 Lesson 06 之外的实现，也不运行时导入其他 Lesson。Lesson 06 解决长任务状态挤占上下文的问题；本课新增结构化反馈、final 来源检查和独立修正预算，让这些既有上下文能力实际驱动行动变化。
+Lesson 07 的唯一代码起点是 Lesson 05。它选择性延续计划/重规划、ContextBuilder、模型/输出契约、工具注册表和实时日志，并新增结构化反馈、final 来源检查和独立修正预算。Lesson 06 的上下文压缩仍是独立主题，不复制其 AgentContextManager；本课以有界决策和修正次数限制消息增长。
 
 本课不沉淀跨任务经验，也不判断自然语言摘要是否语义正确。后续 Lesson 15 从已验证轨迹提炼可复用经验，解决相似任务重复犯错的问题。
+本课不沉淀跨任务经验，也不判断最终答复内容的语义真实性。后续 Lesson 15 从已验证轨迹提炼可复用经验，解决相似任务重复犯错的问题。
+本课不沉淀跨任务经验，也不判断最终答复内容的语义真实性。后续 Lesson 15 从已验证轨迹提炼可复用经验，解决相似任务重复犯错的问题。
 
 ## 非目标
 

@@ -77,7 +77,7 @@ LLM_BASE_URL=https://api.example/v1
 代表性输入：
 
 ```text
-Task: Find shipping status for ORD-1001
+Find shipping status for ORD-1001
 ```
 
 运行离线单元测试：

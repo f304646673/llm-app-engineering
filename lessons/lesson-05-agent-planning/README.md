@@ -62,9 +62,15 @@ PYTHONPATH=. .venv/bin/python -m unittest discover -s tests -v
 2. 输入一个需要连续查询的任务：
 
 代表性交互（上下文正文较长处以省略号缩写；稳定验收点是消息顺序、工具观察和事件在下一请求前出现）：
+任务正文（直接粘贴到程序的 `Task:` 提示中）：
 
 ```text
-Task: Track ORD-1001
+Track ORD-1001
+```
+
+代表性日志（上下文正文较长处以省略号缩写；稳定验收点是消息顺序、工具观察和事件在下一请求前出现）：
+
+```text
 [流程] 第 1 次 LLM 上下文组装完成，消息数=2
 [LLM上下文] 第 1 次 LLM 上下文消息[1/2] role=system content="...instructions... Background: ...tools..."
 [LLM上下文] 第 1 次 LLM 上下文消息[2/2] role=user content="Track ORD-1001"

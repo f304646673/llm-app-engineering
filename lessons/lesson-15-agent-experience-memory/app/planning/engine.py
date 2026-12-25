@@ -2,7 +2,6 @@ import json
 from dataclasses import dataclass
 from typing import List, Mapping, Sequence
 
-from app.context import AgentContextManager
 from app.console import print_context, print_process
 from app.feedback import (
     AgentFeedback,
@@ -37,9 +36,6 @@ class PlanningRunResult:
     plans: List[PlanProposal]
     tool_executions: List[ToolExecution]
     model_steps: int
-    context_compressions: int
-    characters_before: int
-    characters_after: int
     corrections: List[AgentFeedback]
     correction_attempts: int
 
@@ -50,14 +46,12 @@ class PlanningAgent:
     def __init__(
         self,
         max_steps: int = 6,
-        context_budget: int = 8192,
         max_corrections: int = 2,
     ):
         """初始化 Agent 的模型决策次数上限。
 
         Args:
             max_steps: 包含计划和最终答复在内的最大模型决策次数。
-            context_budget: 每次模型请求允许的消息正文字符总数。
             max_corrections: 当前任务允许处理的反馈次数。
 
         Raises:
@@ -66,7 +60,6 @@ class PlanningAgent:
         if not isinstance(max_steps, int) or isinstance(max_steps, bool) or max_steps <= 0:
             raise ValueError("max_steps must be a positive integer")
         self.max_steps = max_steps
-        self.context_manager = AgentContextManager(max_chars=context_budget)
         if (
             not isinstance(max_corrections, int)
             or isinstance(max_corrections, bool)
@@ -100,7 +93,6 @@ class PlanningAgent:
             ToolExecutionError: 工具错误会反馈；修正次数耗尽时可能终止运行。
         """
         current_messages = [dict(message) for message in messages]
-        task_context = [dict(message) for message in messages]
         plans = []
         executions = []
         observations = []
@@ -108,9 +100,6 @@ class PlanningAgent:
         correction_attempts = 0
         experience_index = 0
         experience_active = bool(preferred_tool_sequence)
-        context_compressions = 0
-        characters_before = 0
-        characters_after = 0
         secret = getattr(getattr(client, "settings", None), "api_key", "")
         if not isinstance(secret, str):
             secret = ""
@@ -125,36 +114,8 @@ class PlanningAgent:
                 None.
             """
             print_process(message, secret)
-        goal = next(
-            (
-                message["content"]
-                for message in reversed(task_context)
-                if message.get("role") == "user"
-            ),
-            "",
-        )
-
         for model_step in range(1, self.max_steps + 1):
-            latest_plan = plans[-1] if plans else None
-            context_result = self.context_manager.prepare(
-                current_messages,
-                task_context,
-                latest_plan.goal if latest_plan else goal,
-                latest_plan,
-                observations,
-                [item.as_payload() for item in corrections],
-            )
-            if context_result.compressed:
-                context_compressions += 1
-            characters_before = context_result.characters_before
-            characters_after = context_result.characters_after
-            current_messages = context_result.messages
             print_context(model_step, current_messages, secret)
-            log_process(
-                f"第 {model_step} 次 LLM 上下文已准备：压缩={context_result.compressed}，"
-                f"字符数 {characters_before}->{characters_after}，目标={goal}，"
-                f"计划={latest_plan}，工具观察={observations}，反馈={corrections}"
-            )
             log_process(
                 f"第 {model_step} 次 LLM 请求开始，当前上下文消息数={len(current_messages)}"
             )
@@ -186,9 +147,6 @@ class PlanningAgent:
                     plans,
                     executions,
                     model_step,
-                    context_compressions,
-                    characters_before,
-                    characters_after,
                     corrections,
                     correction_attempts,
                 )

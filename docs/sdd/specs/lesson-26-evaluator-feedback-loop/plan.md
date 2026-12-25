@@ -6,7 +6,7 @@
 - `LESSONS.md` 中登记的代码起点：Lesson 07 基于反馈的 Agent 自我修正。
 - 唯一直接演化父课：Lesson 07。
 - 选择该起点的理由：它已有模型循环、反馈传递和最终输出检查；本课把程序错误反馈与独立语义评估清晰区分。
-- 必须保持的接口/模块及其来源：ModelClient、Context、反馈模型、有限修订边界、最终输出检查、`app/console.py`。
+- 必须保持的接口/模块及其来源：ModelClient、ContextBuilder、反馈模型、有限修订边界、最终输出检查、`app/console.py`；不复制 AgentContextManager。
 - 选择性复制/不引入的模块：仅复制实现完整生成/评估/修订流程所需模块；不引入 Lesson 15 经验存储或其他课程的评测实现。
 
 ## 设计
@@ -18,7 +18,7 @@
 
 ## 增量演进
 
-只从 Lesson 07 选择性复制模型、Context、输出校验与日志基础。保留既有模型供应商协议边界，不在 evaluator 内调用工具或修改 draft。新增独立评估接口与 orchestrator；不从 Lesson 05/19 等课程复制规划/评测源代码，也不运行时导入其他 Lesson。
+只从移除上下文压缩后的 Lesson 07 选择性复制模型、ContextBuilder、输出校验与日志基础。保留既有模型供应商协议边界，不在 evaluator 内调用工具或修改 draft。新增独立评估接口与 orchestrator；不从 Lesson 05/19 等课程复制规划/评测源代码，也不运行时导入其他 Lesson。
 
 ## 通用流程日志
 

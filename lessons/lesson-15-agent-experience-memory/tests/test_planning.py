@@ -407,7 +407,7 @@ class PlanningAgentTests(unittest.TestCase):
         self.assertEqual(without_experience, ["lookup_shipment", "lookup_order"])
         self.assertEqual(with_experience, ["lookup_order", "lookup_shipment"])
         self.assertIn("经验执行偏好", output.getvalue())
-        self.assertIn("arguments={'order_id': 'ORD-1002'}", output.getvalue())
+        self.assertIn("入参={'order_id': 'ORD-1002'}", output.getvalue())
 
     def test_experience_preference_preserves_tool_result_dependencies(self):
         """验证经验顺序不能把依赖工具排到其结果来源之前。"""

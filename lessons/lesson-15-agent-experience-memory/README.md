@@ -57,7 +57,7 @@ PYTHONPATH=. .venv/bin/python -m unittest discover -s tests -v
 第一次运行时输入：
 
 ```text
-Task: Find shipping status for ORD-1001
+Find shipping status for ORD-1001
 ```
 
 如果模型成功查询订单并提交引用实际工具的 final，应用会在检查通过后显示“已保存通过 final 来源校验的通用任务经验”。它只保存 `shipping`、`status` 等触发词、工具名顺序和来源名，不保存 `ORD-1001` 或完整任务。
@@ -65,7 +65,7 @@ Task: Find shipping status for ORD-1001
 再次运行并输入相似任务：
 
 ```text
-Task: Check the shipping status for ORD-1002
+Check the shipping status for ORD-1002
 ```
 
 达到阈值时会显示命中经验及其工具顺序，并在 system 消息中包含 `Verified experience hints`。模型返回完整计划后，执行器按步骤顺序执行；日志会显示每步的实际参数。比如订单查询返回 `TRK-1001` 后，后续步骤中的结构化引用会被解析成这个值，随后直接调用 `lookup_shipment`，两步完成后才再次请求 LLM。若某一步失败或引用字段不存在，会停止批次剩余步骤，把错误反馈给模型。经验命中时会优先排列当前计划中匹配的工具步骤，若没有匹配则保留模型顺序。改问退款政策等不相关任务时，不会注入配送经验或启用经验顺序偏好。
@@ -101,7 +101,7 @@ Task: Check the shipping status for ORD-1002
 
 ## 课程演进
 
-唯一代码起点是 Lesson 07：承接它的计划/重规划、执行反馈、上下文预算和 final 来源验证；相较起点新增跨任务经验检索与持久化。Lesson 12 的持久化方式只作为接口契约参考，本课不复制用户事实 Memory，也不把用户偏好混入程序性经验。它解决相似任务重复从零规划的问题；关键词检索仍无法可靠判断复杂语义或经验是否过时，Lesson 20 将进一步处理重复、冲突、更新和淘汰。
+唯一代码起点是 Lesson 07：承接它的计划/重规划、任务内执行反馈、ContextBuilder 和 final 来源验证；不承接 Lesson 06 的上下文压缩。相较起点新增跨任务经验检索与持久化。Lesson 12 的持久化方式只作为接口契约参考，本课不复制用户事实 Memory，也不把用户偏好混入程序性经验。它解决相似任务重复从零规划的问题；关键词检索仍无法可靠判断复杂语义或经验是否过时，Lesson 20 将进一步处理重复、冲突、更新和淘汰。
 
 ## 非目标
 

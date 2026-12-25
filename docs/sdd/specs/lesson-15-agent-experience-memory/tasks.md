@@ -1,6 +1,6 @@
 # 任务清单：lesson-15-agent-experience-memory
 
-状态：已验证
+状态：已完成
 
 ## 规格与计划
 
@@ -21,6 +21,9 @@
 - [x] 更新经验顺序偏好，在完整批次中稳定重排匹配步骤、保留当前计划参数并保护数据依赖顺序。
 - [x] 增加多步引用、无额外中间请求、依赖失败停止及经验顺序冲突回退的离线测试。
 - [x] 同步模型指令、工具说明、README 和 DESIGN_NOTES 中的计划/引用契约。
+- [x] 与新的 Lesson 07 父课快照对齐：移除 AgentContextManager、字符预算入口/结果字段及压缩专属测试。
+- [x] 更新谱系说明，明确 Lesson 06 的压缩能力不是本课继承项；保留 ContextBuilder 和经验/反馈流程。
+- [x] 重跑全套离线测试、入口与忽略规则验证，并记录本次谱系同步结果。
 
 ## 验证
 
@@ -32,7 +35,8 @@
 ## 验证记录
 
 - 命令：`PYTHONPATH=. .venv/bin/python -m unittest discover -s tests -v`
-- 结果：50 项测试通过（包含 Lesson 07 快照基线、经验存储/多次运行集成、有无经验的执行轨迹对照、多步结果引用、失败反馈及依赖顺序保护）。
+- 命令：`PYTHONPATH=. .venv/bin/python -m unittest discover -s tests -q`
+- 结果：45 项测试通过（包含经验存储/多次运行集成、有无经验的执行轨迹对照、多步结果引用、失败反馈及依赖顺序保护）。
 - 命令：`bash -n run.sh`、`test -x run.sh`、`git check-ignore -v .local/experiences.json ../../.local/.env`
 - 结果：启动脚本语法和权限正确；本地经验文件和共享配置均被忽略。
 - 命令：隔离复制 `run.sh` 并运行缺配置分支；在测试中连续运行相似及不相关任务。

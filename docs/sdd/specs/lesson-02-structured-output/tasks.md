@@ -31,3 +31,18 @@
 
 - 命令：`PYTHONPATH=. .venv/bin/python -m unittest discover -s tests -v`
 - 结果：15 项通过；`bash -n run.sh`、`test -x run.sh` 及仓库级 `.local/.env`、课程 `.venv/` 忽略规则检查通过。
+
+## 补充任务：博客课程讲解
+
+- [x] 新增 `lessons/lesson-02-structured-output/COURSE_GUIDE.md`，介绍请求与解析流程、响应数据结构和关键代码。
+- [x] 使用准确表达本课核心主题的文章标题。
+- [x] 对照本课入口与 parser 核实文档代码片段，运行 `git diff --check`。
+- [x] 参照 Lesson 01 讲解结构补齐实际输入、对应消息、完整一些的返回结构及核心字段、解析结果、终端输出和总结；移除单独的父课理由与课程边界章节。
+- [x] 在请求消息示例中注释标明程序预设的 system 内容和用户自定义输入。
+- [x] 解释请求中的 `system/user` 与返回中的 `assistant`，说明示例当前 `finish_reason` 值并链接 Lesson 00 详解。
+
+## 补充验证记录
+
+- `git diff --check`：通过。
+- 文档诊断：`COURSE_GUIDE.md` 无错误；数据对象、字段验证和调用片段与 `app/output/parser.py`、`main.py` 一致。
+- 未运行本课单元测试：本次只新增说明文档及 SDD 记录，没有修改运行代码。

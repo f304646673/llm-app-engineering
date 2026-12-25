@@ -16,6 +16,9 @@
 - [x] 添加离线成功、耗尽、协议错误、最终校验失败与调用错误测试。
 - [x] 验证各模型请求/响应和流程日志契约、凭据脱敏。
 - [x] 添加入口、前台启动脚本、README、DESIGN_NOTES 和 requirements。
+- [x] 与新的 Lesson 07 父课快照对齐：移除 AgentContextManager、上下文预算配置/错误及压缩专属测试。
+- [x] 更新谱系说明，明确保留 ContextBuilder、有限反馈与 evaluator 流程，不继承 Lesson 06 压缩。
+- [x] 重跑本课和 Lesson 07 全套离线测试、demo 与启动检查，并记录本次结果。
 
 ## 验证
 
@@ -27,5 +30,5 @@
 
 ## 验证记录
 
-- 命令：`python3 -m unittest discover -s tests -v`（本课）；`./run.sh --demo`；`bash -n run.sh`；`python3 -m unittest discover -s tests -v`（Lesson 07）；根目录 `git check-ignore -v .local/.env lessons/lesson-26-evaluator-feedback-loop/.venv/bin/python` 与 `git diff --check`。
-- 结果：本课 46 项通过；Lesson 07 父课 41 项通过；离线演示完成规划、独立评估和最终校验；启动脚本语法正确且可执行；密钥/虚拟环境路径被忽略；diff 检查通过。当前环境不提供 venv 支持，课程无第三方依赖，使用 system Python 验证。
+- 命令：`PYTHONPATH=. .venv/bin/python -m unittest discover -s tests -q`（Lesson 26）；同一命令在 Lesson 07 和 Lesson 15 运行；`bash -n run.sh`、`test -x run.sh`、`./run.sh --demo`、`git check-ignore -v .local/.env lessons/lesson-26-evaluator-feedback-loop/.venv`、`git diff --check`。
+- 结果：Lesson 26 41 项、Lesson 07 36 项、Lesson 15 45 项通过；离线演示完成规划、独立评估和最终校验；三课启动脚本语法正确且可执行；密钥/虚拟环境路径被忽略；diff 检查通过。

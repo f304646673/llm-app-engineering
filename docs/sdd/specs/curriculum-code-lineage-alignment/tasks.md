@@ -1,6 +1,6 @@
 # 任务清单：curriculum-code-lineage-alignment
 
-状态：已验证
+状态：进行中
 
 ## 规格与计划
 
@@ -43,3 +43,10 @@
 
 - 命令：各 Lesson 的 `PYTHONPATH=. .venv/bin/python -m unittest discover -s tests -v`；批量 `bash -n`/可执行位检查；`git check-ignore -v`；`git diff --check`。
 - 结果：13 个课程套件通过，测试数依次为 8、11、15、22、26、24、32、35、16、20、24、14、28；13 个启动脚本有效且可执行；共享配置和独立虚拟环境均被忽略；无跨 Lesson 源码导入。
+
+## Lesson 07 父课调整
+
+- [ ] 将 Lesson 07 唯一代码父课从 06 调整为 05，保留 06 为相邻主题而非源码依赖。
+- [ ] 同步直接继承 Lesson 07 的 Lesson 15、26，不携带 Lesson 06 上下文压缩实现。
+- [ ] 核对 Lesson 16、19、20 对 Lesson 07 的可选验证契约表述仍然准确。
+- [ ] 运行 Lesson 07、15、26 离线测试、启动检查和谱系/空白检查；记录本次结果。

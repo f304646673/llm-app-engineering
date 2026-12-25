@@ -27,3 +27,19 @@
 - `.venv/bin/python -m unittest discover -s tests -v`：通过，5 项测试。
 - 流程日志实时显示实际上下文和抽取后的模型文本；TTY 着色/flush、非 TTY 无 ANSI，API Key 已遮盖，不输出供应商 envelope。
 - 追加流程日志验证：`PYTHONPATH=. /usr/bin/python3 -m unittest discover -s tests -q` 通过，8 项；`bash -n run.sh`、`test -x run.sh` 通过。
+
+## 补充任务：博客课程讲解
+
+- [x] 新增 `lessons/lesson-00-minimal-call/COURSE_GUIDE.md`，介绍最小调用流程、核心数据结构和关键代码。
+- [x] 明确本课没有父课，是 Agent 核心主线的基线，并说明从最小模型调用开始的理由。
+- [x] 使用准确表达本课核心主题的文章标题，对照入口和模型客户端核实文档片段，运行 `git diff --check`。
+- [x] 在请求结构示例中注释标明模型配置项和用户自定义输入。
+- [x] 根据审阅意见改为面向零基础的口语化说明，重点解释一次网络调用中的请求体与返回体。
+- [x] 解释请求和返回中的 `role` 含义差异，并说明常见 `finish_reason` 值及其含义。
+
+## 补充验证记录
+
+- `git diff --check`：通过。
+- 文档诊断：`COURSE_GUIDE.md` 无错误；入口调用与客户端请求体片段和源码一致。
+- 未运行本课单元测试：本次只新增说明文档及 SDD 记录，没有修改运行代码。
+- 本轮审阅修改后再次运行 `git diff --check`，通过；文档和 SDD 文件诊断均无错误；请求体与返回体说明和 `ModelClient` 实际字段一致。

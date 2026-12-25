@@ -31,3 +31,20 @@
 - 追加流程日志验证：`PYTHONPATH=. /usr/bin/python3 -m unittest discover -s tests -q` 通过，11 项；`bash -n run.sh`、`test -x run.sh` 通过。
 - `.venv/bin/python -m unittest tests.test_context -v`：通过，4 项测试。
 - `.venv/bin/python -m unittest discover -s tests -v`：通过，9 项测试（含中文长回复 system 指令用例）。
+
+## 补充任务：博客课程讲解
+
+- [x] 新增 `lessons/lesson-01-context-engineering/COURSE_GUIDE.md`，介绍本课核心流程、消息数据结构和关键代码。
+- [x] 使用准确表达本课核心主题的文章标题。
+- [x] 对照本课入口与 `ContextBuilder` 核实文档代码片段，运行 `git diff --check`。
+- [x] 根据审阅意见删除代码起点选择理由和课程边界章节，并在核心数据结构中加入实际运行输入及其对应消息内容。
+- [x] 根据后续审阅补充模型输出的核心内容示例，并注明示例措辞并非固定输出。
+- [x] 根据后续审阅展示稍完整的模型返回结构、标注 `choices[0].message.content` 核心字段，并新增总结章节。
+- [x] 在请求消息示例中注释标明程序预设的 system 内容和用户自定义输入。
+- [x] 解释请求中的 `system/user` 与返回中的 `assistant`，说明示例当前 `finish_reason` 值并链接 Lesson 00 详解。
+
+## 补充验证记录
+
+- `git diff --check`：通过。
+- 文档诊断：`COURSE_GUIDE.md` 无错误；文档消息构造片段与 `app/context/builder.py` 一致。
+- 未运行本课单元测试：本次只新增说明文档及 SDD 记录，没有修改运行代码。

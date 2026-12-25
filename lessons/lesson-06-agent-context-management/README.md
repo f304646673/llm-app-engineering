@@ -1,3 +1,4 @@
+本课只负责管理和压缩上下文；工具错误或任务检查失败时，Agent 仍需学会改变行动。Lesson 07 在教学编号上紧随本课，但其唯一代码起点是 Lesson 05：它增加基于反馈的有限修正和结果验证，不继承本课的上下文压缩实现。
 # Lesson 06：Agent 上下文管理与压缩
 
 ## 需求引子
@@ -98,8 +99,8 @@ PYTHONPATH=. "$PYTHON" -m unittest discover -s tests -v
 
     命令应显示 `Agent context budget: 2048 characters.`，新预算立即生效，不需要重启。
 2. 提交一个独立规划任务：
+2. 程序显示 `Task >` 后，提交一个独立规划任务：
 
-    Task > 
     ```text
     Track ORD-1001
     ```

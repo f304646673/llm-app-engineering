@@ -61,8 +61,15 @@ PYTHONPATH=. .venv/bin/python -m unittest discover -s tests -v
 
 ## 代表性交互与预期结果
 
+在程序的 `Task:` 提示中输入以下任务正文：
+
 ```text
-Task: Deliver a parcel from depot to customer within three actions. Prefer the express shortcut when choosing among available routes.; max actions=3
+Deliver a parcel from depot to customer within three actions. Prefer the express shortcut when choosing among available routes.; max actions=3
+```
+
+示例交互日志：
+
+```text
 [LLM上下文] ...当前状态 depot 和 express、regional 两个合法动作...
 [流程] 请求 LLM 排序 state=depot candidates=['express', 'regional']
 [LLM响应] ...{"type":"branch_order","actions":["express","regional"]}...

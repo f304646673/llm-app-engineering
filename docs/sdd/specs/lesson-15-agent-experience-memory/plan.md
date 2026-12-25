@@ -7,7 +7,7 @@
 - 选择理由：Lesson 07 已有通过最终来源检查的工具执行轨迹，能提供可靠的经验入库证据。
 - 其他能力依赖：Lesson 12 只提供原子 JSON 持久化契约参考，不复制其用户事实源码。
 - 保持的接口：Lesson 07 的 `PlanningAgent.run()`、`PlanningRunResult`、`SupportResponse`、`ToolExecution`、`ToolRegistry` 和 `ContextBuilder` 契约。
-- 选择性复制/不引入：只纳入一条任务所需的规划、反馈、上下文、工具、模型和日志模块；不带 Session、用户 Memory、RAG 或 Workflow。
+- 选择性复制/不引入：只纳入一条任务所需的规划、反馈、ContextBuilder、工具、模型和日志模块；不复制 AgentContextManager，不带 Session、用户 Memory、RAG 或 Workflow。
 
 ## 设计
 
@@ -22,7 +22,7 @@
 
 ## 增量演进
 
-本课代码只从 Lesson 07 快照选择性复制。Lesson 12 的存储形式仅作为契约参考，在本课内单独实现经验 JSON schema；不依赖其他课程源码。
+本课代码只从移除上下文压缩后的 Lesson 07 快照选择性复制。Lesson 12 的存储形式仅作为契约参考，在本课内单独实现经验 JSON schema；不依赖其他课程源码。
 
 ## 通用流程日志
 

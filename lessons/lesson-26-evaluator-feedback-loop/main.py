@@ -3,7 +3,7 @@ import os
 import sys
 
 from app.config import ConfigurationError, Settings
-from app.context import ContextBudgetError, ContextBuilder
+from app.context import ContextBuilder
 from app.console import configure_logging
 from app.evaluation import EvaluationProtocolError, Evaluator, EvaluatorFeedbackLoop
 from app.feedback import CorrectionLimitError, FinalResponseValidationError
@@ -83,10 +83,8 @@ def _run_pipeline(task, generator_client, evaluator_client) -> int:
     Returns:
         evaluator 通过且本地来源校验成功时返回 0，否则返回 1。
     """
-    context_budget = int(os.environ.get("AGENT_CONTEXT_MAX_CHARS", "8192"))
     planning_agent = PlanningAgent(
         max_steps=6,
-        context_budget=context_budget,
         max_corrections=2,
     )
     registry = ToolRegistry()
@@ -173,7 +171,6 @@ def main(argv=None) -> int:
         print(f"Model request failed: {error}", file=sys.stderr)
         return 1
     except (
-        ContextBudgetError,
         CorrectionLimitError,
         EvaluationProtocolError,
         FinalResponseValidationError,

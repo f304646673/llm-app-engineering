@@ -10,6 +10,7 @@
 ## 设计
 
 - 新增模块：`app/output/parser.py`，定义响应数据对象、校验异常和 JSON 解析。
+- 添加 `COURSE_GUIDE.md`，参照 Lesson 01 讲解文档的结构，以适度口语化的中文介绍真实输入、对应消息、稍完整的返回结构及核心字段、解析后的数据对象、终端输出、关键代码和总结；不单独添加代码起点选择理由或课程边界章节；标题直接表达本课结构化输出主题；不改运行代码。
 - 入口和用户流程：保留父课单次 CLI 请求，在 Context 指令中增加固定 JSON 格式要求；解析模型返回后展示字段。
 - 数据流：父课 Context + JSON 输出约束 -> ModelClient 文本 -> parser -> CLI 展示。
 - 配置与依赖：标准库 `json`，无新增依赖。
@@ -33,3 +34,4 @@
 - 针对性测试命令：`PYTHONPATH=. python -m unittest discover -s tests -v`。
 - 启动脚本/运行检查：`bash -n run.sh`，验证有效与无效输出流程。
 - 如修改继承行为，需要执行的前序课程回归测试：Lesson 01 离线单测。
+- 对照 README、`main.py`、`app/output/parser.py` 核对讲解文档中的输入、消息字段、返回结构、解析结果和终端输出，并运行 `git diff --check`。

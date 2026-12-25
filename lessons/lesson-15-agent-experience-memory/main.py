@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 from app.config import ConfigurationError, Settings
-from app.context import ContextBudgetError, ContextBuilder
+from app.context import ContextBuilder
 from app.console import configure_logging, print_process
 from app.feedback import CorrectionLimitError, FinalResponseValidationError
 from app.memory import ExperienceStorageError, ExperienceStore, render_experiences
@@ -64,16 +64,7 @@ def main() -> int:
         preferred_tool_sequence = ()
         print_process("未找到达到相似度阈值的经验，本次从当前任务开始规划")
 
-    try:
-        context_budget = int(os.environ.get("AGENT_CONTEXT_MAX_CHARS", "8192"))
-        agent = PlanningAgent(
-            max_steps=6,
-            context_budget=context_budget,
-            max_corrections=2,
-        )
-    except ValueError as error:
-        print(f"Invalid agent context budget: {error}", file=sys.stderr)
-        return 2
+    agent = PlanningAgent(max_steps=6, max_corrections=2)
 
     tool_registry = ToolRegistry()
     background = tool_registry.descriptions()
@@ -94,7 +85,6 @@ def main() -> int:
         print(f"Model request failed: {error}", file=sys.stderr)
         return 1
     except (
-        ContextBudgetError,
         CorrectionLimitError,
         FinalResponseValidationError,
         OutputValidationError,
@@ -124,11 +114,6 @@ def main() -> int:
 
     print(f"Agent planning steps: {result.model_steps}")
     print(f"Correction attempts: {result.correction_attempts}")
-    print(
-        "Context compression: "
-        f"{result.context_compressions} time(s), "
-        f"{result.characters_before} -> {result.characters_after} characters"
-    )
     print(f"Summary: {result.response.summary}")
     print(
         "Sources: "

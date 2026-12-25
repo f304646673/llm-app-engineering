@@ -2,7 +2,7 @@ import os
 import sys
 
 from app.config import ConfigurationError, Settings
-from app.context import ContextBudgetError, ContextBuilder
+from app.context import ContextBuilder
 from app.console import configure_logging
 from app.demo import correction_limit, scenario_instructions
 from app.feedback import CorrectionLimitError, FinalResponseValidationError
@@ -48,18 +48,12 @@ def main() -> int:
         print(f"Configuration error: {error}", file=sys.stderr)
         return 2
 
-    try:
-        context_budget = int(os.environ.get("AGENT_CONTEXT_MAX_CHARS", "8192"))
-        agent = PlanningAgent(
-            max_steps=6,
-            context_budget=context_budget,
-            max_corrections=correction_limit(demo_scenario)
-            if demo_scenario is not None
-            else 2,
-        )
-    except ValueError as error:
-        print(f"Invalid agent context budget: {error}", file=sys.stderr)
-        return 2
+    agent = PlanningAgent(
+        max_steps=6,
+        max_corrections=correction_limit(demo_scenario)
+        if demo_scenario is not None
+        else 2,
+    )
 
     instructions = PLANNING_INSTRUCTIONS
     if demo_scenario is not None:
@@ -82,7 +76,6 @@ def main() -> int:
         print(f"Model request failed: {error}", file=sys.stderr)
         return 1
     except (
-        ContextBudgetError,
         CorrectionLimitError,
         FinalResponseValidationError,
         OutputValidationError,
@@ -96,11 +89,6 @@ def main() -> int:
 
     print(f"Agent planning steps: {result.model_steps}")
     print(f"Correction attempts: {result.correction_attempts}")
-    print(
-        "Context compression: "
-        f"{result.context_compressions} time(s), "
-        f"{result.characters_before} -> {result.characters_after} characters"
-    )
     print(f"Summary: {result.response.summary}")
     print(
         "Sources: "

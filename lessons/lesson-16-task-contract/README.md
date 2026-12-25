@@ -49,8 +49,15 @@ PYTHONPATH=. .venv/bin/python -m unittest discover -s tests -v
 
 ## 代表性交互
 
+在程序的 `Task:` 提示中输入以下任务正文：
+
 ```text
-Task: Check shipping status
+Check shipping status
+```
+
+示例交互日志：
+
+```text
 [LLM请求体] ... messages 包含注册工具契约及原始任务
 [LLM返回体] ... {"status":"clarify","missing_field":"order_id","question":"Which order number should I check?",...}
 [流程] 任务缺少 order_id；向用户澄清：Which order number should I check?
