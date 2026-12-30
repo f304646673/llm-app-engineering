@@ -2,7 +2,7 @@
 
 ## 需求引子
 
-Lesson 22 已能让订单与配送两个角色提出受限工具调用，并校验 handoff、来源和冲突；但它总是创建这两个固定子任务。只查订单状态也会走配送流程，其他目标则没有可选的 Worker 分工。本课是从 Lesson 22 分出的可选扩展，不是核心主线前置。
+Lesson 22 已能让订单与配送两个角色提出受限工具调用，并校验 handoff、来源和冲突；但它总是创建这两个固定子任务。只查订单状态也会走配送流程，其他目标则没有可选的 Worker 分工。本课在此基础上根据目标动态选择 Worker。
 
 ## 核心原理
 
@@ -99,11 +99,11 @@ PYTHONPATH=. .venv/bin/python -m unittest discover -s tests -v
 
 ## 课程中的承上启下
 
-唯一代码父课是 Lesson 22。Lesson 23 承接其 `TaskContract`、`ModelClient`、`ContextBuilder`、角色 Worker、单工具限制、工具注册表、结构化 handoff 和安全合并；Lesson 16 的任务契约仅经由 Lesson 22 的数据契约延续，不构成第二个代码起点。
+唯一代码父课是 Lesson 22。Lesson 23 承接其 `TaskContract`、`ModelClient`、`ContextBuilder`、角色 Worker、单工具限制、工具注册表、结构化 handoff 和安全合并；任务契约经 Lesson 22 的数据接口延续。
 
 相同的“查询订单/物流”场景在 Lesson 22 中固定调用订单和配送两个 Worker；本课新增 Manager 任务规划、显式 Worker 能力目录、有界 task graph 和依赖引用，订单查询可只派发订单 Worker，物流查询才建立订单到配送的依赖。这个差异把主 Agent 的动态分工变成可观察的计划、调用轨迹和测试断言。
 
-本课解决固定分工无法适配不同任务目标的问题，但目前按拓扑顺序串行执行，且只使用本地 Worker 与工具。并行调度、跨进程恢复和失败补偿仍未解决，可作为后续协作/长任务专项；Lesson 23 不增加多 Agent 的必修前置关系。
+本课解决固定分工无法适配不同任务目标的问题，但目前按拓扑顺序串行执行，且只使用本地 Worker 与工具。并行调度、跨进程恢复和失败补偿仍未解决，可作为后续协作/长任务专题。
 
 ## 本课边界
 

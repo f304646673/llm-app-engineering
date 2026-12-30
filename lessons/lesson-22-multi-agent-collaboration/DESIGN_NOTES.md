@@ -2,7 +2,7 @@
 
 ## 相较代码起点的增量
 
-唯一代码起点是 Lesson 16。保留 `TaskContractBuilder`/`TaskContract` 的目标、约束、假设、成功条件和订单 ID，并选择性承接其 `Settings`、`ModelClient`、`ContextBuilder`、通用流程日志及工具调用协议。新增 `app/agents/worker.py` 为订单和配送专责 Agent 构造不同的模型上下文；`app/agents/coordinator.py` 将任务分配给它们，验证模型提出的工具调用，再校验 handoff 并安全合并。Lesson 17/18 的工具生态以及 Lesson 21 的 checkpoint 只作为契约参考，不复制源码。
+唯一代码起点是 Lesson 16。保留 `TaskContractBuilder`/`TaskContract` 的目标、约束、假设、成功条件和订单 ID，并选择性承接其 `Settings`、`ModelClient`、`ContextBuilder`、通用流程日志及工具调用协议。新增 `app/agents/worker.py` 为订单和配送专责 Agent 构造不同的模型上下文；`app/agents/coordinator.py` 将任务分配给它们，验证模型提出的工具调用，再校验 handoff 并安全合并。
 
 ## 数据契约
 

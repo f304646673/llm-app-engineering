@@ -1,5 +1,5 @@
 from app.planning.engine import (
-    PlanBindingError,
+        FinalResponseValidationError,
     PlanningAgent,
     PlanningLoopError,
     PlanningRunResult,
@@ -12,9 +12,9 @@ from app.planning.protocol import (
 )
 
 __all__ = [
+        "FinalResponseValidationError",
     "PlanProposal",
     "PlanStep",
-    "PlanBindingError",
     "PlanningAgent",
     "PlanningLoopError",
     "PlanningProtocolError",

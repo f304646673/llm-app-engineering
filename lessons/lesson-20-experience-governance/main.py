@@ -4,13 +4,17 @@ import tempfile
 from pathlib import Path
 
 from app.config import ConfigurationError, Settings
-from app.context import ContextBudgetError, ContextBuilder
+from app.context import ContextBuilder
 from app.console import configure_logging, print_process
-from app.feedback import CorrectionLimitError, FinalResponseValidationError
 from app.memory import ExperienceGovernance, ExperienceStorageError, render_experiences
 from app.model import ModelAPIError, ModelClient
 from app.output import OutputValidationError
-from app.planning import PlanningAgent, PlanningLoopError, PlanningProtocolError
+from app.planning import (
+    FinalResponseValidationError,
+    PlanningAgent,
+    PlanningLoopError,
+    PlanningProtocolError,
+)
 from app.tools import ToolExecutionError, ToolProtocolError, ToolRegistry
 
 EXPERIENCE_PATH = Path(__file__).resolve().parent / ".local" / "experiences.json"
@@ -18,18 +22,19 @@ EXPERIENCE_PATH = Path(__file__).resolve().parent / ".local" / "experiences.json
 PLANNING_INSTRUCTIONS = (
     "You are a customer-support Agent that completes the user's task using available tools. "
     "Return a JSON plan with type=plan, a non-empty goal, and a non-empty steps array; "
-    "each step must contain description, tool, and arguments. Put the next action first. "
-    "Revise the plan using tool observations. When complete, return a JSON object with "
+    "each step must contain description, tool, and arguments. The application executes "
+    "only one step, then asks you to replan using the actual tool observation. "
+    "Do not reference future tool results. When complete, return a JSON object with "
     "type=final, category, summary, and sources. Cite exactly the tools successfully used. "
     "Never invent tool results."
 )
 
 
 def main() -> int:
-    """执行单次带反馈修正的规划任务并展示检查通过的答复。
+    """执行逐步规划任务，并治理通过 final 来源门槛的经验。
 
     Returns:
-        成功时返回 0，输入或配置错误时返回 2，模型/任务失败时返回 1。
+        成功时返回 0，输入或配置错误时返回 2，模型或任务失败时返回 1。
     """
     if sys.argv[1:] == ["--demo-governance"]:
         return _run_governance_demo()
@@ -54,23 +59,19 @@ def main() -> int:
         return 1
     experience_context = render_experiences(experiences)
     if experiences:
-        print_process(f"检索到 {len(experiences)} 条相似任务经验，将作为待验证参考加入上下文")
+        preferred_tool_sequence = experiences[0].tool_sequence
+        print_process(
+            f"检索到 {len(experiences)} 条相似任务经验；"
+            "本次将优先采用最高相关经验的工具顺序="
+            + " -> ".join(preferred_tool_sequence)
+        )
     else:
+        preferred_tool_sequence = ()
         print_process("未找到达到相似度阈值的经验，本次从当前任务开始规划")
 
-    try:
-        context_budget = int(os.environ.get("AGENT_CONTEXT_MAX_CHARS", "8192"))
-        agent = PlanningAgent(
-            max_steps=6,
-            context_budget=context_budget,
-            max_corrections=2,
-        )
-    except ValueError as error:
-        print(f"Invalid agent context budget: {error}", file=sys.stderr)
-        return 2
-
-    tool_registry = ToolRegistry()
-    background = tool_registry.descriptions()
+    agent = PlanningAgent(max_steps=6)
+    registry = ToolRegistry()
+    background = registry.descriptions()
     if experience_context:
         background = f"{background}\n\n{experience_context}"
     context_builder = ContextBuilder(
@@ -81,14 +82,13 @@ def main() -> int:
         result = agent.run(
             ModelClient(settings),
             context_builder.build_messages(task),
-            tool_registry,
+            registry,
+            preferred_tool_sequence=preferred_tool_sequence,
         )
     except ModelAPIError as error:
         print(f"Model request failed: {error}", file=sys.stderr)
         return 1
     except (
-        ContextBudgetError,
-        CorrectionLimitError,
         FinalResponseValidationError,
         OutputValidationError,
         PlanningLoopError,
@@ -96,7 +96,7 @@ def main() -> int:
         ToolExecutionError,
         ToolProtocolError,
     ) as error:
-        print(f"Agent feedback failed: {error}", file=sys.stderr)
+        print(f"Agent planning failed: {error}", file=sys.stderr)
         return 1
 
     if result.tool_executions:
@@ -113,12 +113,6 @@ def main() -> int:
         print_process("本次没有成功的工具轨迹，不提炼可复用经验")
 
     print(f"Agent planning steps: {result.model_steps}")
-    print(f"Correction attempts: {result.correction_attempts}")
-    print(
-        "Context compression: "
-        f"{result.context_compressions} time(s), "
-        f"{result.characters_before} -> {result.characters_after} characters"
-    )
     print(f"Summary: {result.response.summary}")
     print(
         "Sources: "
@@ -137,7 +131,10 @@ def _run_governance_demo() -> int:
     with tempfile.TemporaryDirectory() as temporary_directory:
         store = ExperienceGovernance(Path(temporary_directory) / "experiences.json")
         print("Task family: shipping status")
-        print(f"First verified trace: {store.reconcile_verified(task, ['lookup_order'], ['orders'])}")
+        print(
+            "First verified trace: "
+            f"{store.reconcile_verified(task, ['lookup_order'], ['orders'])}"
+        )
         print(
             "Repeated evidence: "
             f"{store.reconcile_verified(task, ['lookup_order'], ['orders', 'tracking'])}"
@@ -149,11 +146,16 @@ def _run_governance_demo() -> int:
         active = store.find_relevant("Check shipping status for ORD-1002")
         print(f"Active sequence after conflict: {active[0].tool_sequence}")
         active_id = next(
-            record.experience_id for record in store.list_records() if record.status == "active"
+            record.experience_id
+            for record in store.list_records()
+            if record.status == "active"
         )
         store.mark_obsolete(active_id)
         print(f"Matches after obsolete: {len(store.find_relevant(task))}")
-        print(f"Retired records: {sum(item.status != 'active' for item in store.list_records())}")
+        print(
+            "Retired records: "
+            f"{sum(item.status != 'active' for item in store.list_records())}"
+        )
     return 0
 
 

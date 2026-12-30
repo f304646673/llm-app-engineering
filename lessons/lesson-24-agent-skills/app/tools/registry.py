@@ -1,9 +1,8 @@
 import json
-import logging
 import re
 from typing import Dict
 
-logger = logging.getLogger(__name__)
+from app.console import print_process
 
 
 class ToolExecutionError(ValueError):
@@ -13,8 +12,13 @@ class ToolExecutionError(ValueError):
 class ToolRegistry:
     """仅分发应用显式注册的本地客服工具。"""
 
-    def __init__(self):
-        """初始化只读的订单查询示例数据。"""
+    def __init__(self, secret: str = ""):
+        """初始化只读订单数据和日志脱敏配置。
+
+        Args:
+            secret: 需要从流程日志中遮盖的凭据。
+        """
+        self._secret = secret
         self._orders = {
             "ORD-1001": {
                 "order_id": "ORD-1001",
@@ -56,10 +60,8 @@ class ToolRegistry:
             "Use it only when order status is needed. Example IDs: ORD-1001 and ORD-1002. "
             "Available tool: lookup_shipment(tracking_number: string). "
             "Use it when tracking details are needed; example IDs: TRK-1001 and TRK-1002. "
-            "When multiple tools are needed, list all steps in execution order in one plan. "
-            "For an argument taken from an earlier tool result, use "
-            '{"$from_tool":{"tool":"lookup_order","field":"tracking_number"}} '
-            "as the argument value. The application resolves it from a successful result."
+            "When multiple tools are needed, request the next tool only. "
+            "The application returns its actual result before asking for the next plan."
         )
 
     def execute(self, name: str, arguments: Dict[str, object]) -> Dict[str, object]:
@@ -75,10 +77,10 @@ class ToolRegistry:
         Raises:
             ToolExecutionError: 工具未知或参数结构、类型不合法时抛出。
         """
-        logger.info(
-            "工具调用开始 tool=%s arguments=%s",
-            name,
-            json.dumps(arguments, ensure_ascii=False, sort_keys=True, default=str),
+        print_process(
+            f"工具调用开始 name={name} arguments="
+            f"{json.dumps(arguments, ensure_ascii=False, sort_keys=True, default=str)}",
+            self._secret,
         )
         try:
             schemas = {
@@ -104,12 +106,12 @@ class ToolRegistry:
                 else dict(record, found=True)
             )
         except ToolExecutionError as error:
-            logger.warning("工具调用失败 tool=%s reason=%s", name, error)
+            print_process(f"工具执行失败 name={name} error={error}", self._secret)
             raise
 
-        logger.info(
-            "工具调用完成 tool=%s result=%s",
-            name,
-            json.dumps(result, ensure_ascii=False, sort_keys=True, default=str),
+        print_process(
+            f"工具执行完成 name={name} result="
+            f"{json.dumps(result, ensure_ascii=False, sort_keys=True)}",
+            self._secret,
         )
         return result

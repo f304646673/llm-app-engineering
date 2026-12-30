@@ -2,9 +2,9 @@
 
 ## 唯一代码起点
 
-唯一直接父课为 Lesson 04：`lessons/lesson-04-loop-engineering`。本课选择性保留有界 AgentLoop、ToolRegistry、ModelClient、结构化响应解析、配置和 console；不从 Session、Memory、RAG 或其他 Lesson 复制源码，也不在运行时导入其他课程。
+唯一直接父课为 Lesson 04：`lessons/lesson-04-loop-engineering`。本课选择性保留有界 AgentLoop、ToolRegistry、ModelClient、结构化响应解析、配置和 console，并用确定性状态转移组织固定退款流程。
 
-Lesson 03 的订单工具契约是 Lesson 04 已承接的工具接口，不构成第二个代码起点。
+Lesson 03 的订单工具契约由 Lesson 04 承接，并在固定流程的调查阶段继续使用。
 
 ## 模块演进
 
@@ -28,4 +28,4 @@ ModelClient 负责供应商请求与文本响应；AgentLoop 解析工具请求�
 
 ## 局限与非目标
 
-本课的 Workflow 是内存状态机，不持久化恢复状态、不执行支付副作用，也不声称示例退款政策适用于真实业务。固定转移不能穷举开放任务的行动路径；Lesson 05 在另一条独立主线分支处理动态规划，不是本课父课。
+本课的 Workflow 是内存状态机，不持久化恢复状态、不执行支付副作用，也不声称示例退款政策适用于真实业务。固定转移适用于阶段和规则已知的流程；Lesson 05 的动态规划用于路径未知的开放任务。

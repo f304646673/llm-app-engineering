@@ -1,7 +1,6 @@
-运行时的 `/demo` 使用真实模型，不是离线模拟。输入 `/demo 2` 后，附加指令会引导模型先漏掉 `lookup_order` 来源；若模型遵循指令，检查器会把缺少来源的错误反馈给下一次请求，模型补齐后才显示最终答复。模型输出具有随机性，因此该演示不能保证每次触发目标错误；稳定验证请运行离线测试。
 # Lesson 07：让 Agent 根据反馈有限修正
 
-Lesson 05 能根据工具观察动态重规划，但工具执行失败或 final 来源校验不通过时，Agent 仍缺少可诊断的修正路径。本课直接扩展 Lesson 05 的规划循环，把应用可检查的问题追加为反馈；修正次数和总决策次数分别受限。Lesson 06 的上下文压缩是相邻主题，不是本课的代码依赖。
+Lesson 05 能根据工具观察动态重规划，但工具执行失败或 final 来源校验不通过时，Agent 仍缺少可诊断的修正路径。本课直接扩展 Lesson 05 的规划循环，把应用可检查的问题追加为反馈；修正次数和总决策次数分别受限。
 
 ## 本课流程
 
@@ -45,7 +44,7 @@ Find the shipping status for ORD-1001.
 ]
 ```
 
-模型计划和最终答复仍使用 JSON 文本。final 对象中的 `summary` 字段存放面向用户的最终答复正文；本课不处理历史消息的缩短或整理。`FinalResponseChecker` 在结构解析之后，比较成功执行的工具名称与 `sources` 集合；若调用过 `lookup_order` 却漏掉该来源，会生成类似 `missing tool sources: lookup_order` 的反馈。反馈消息以 user 消息追加到后续上下文：
+模型计划和最终答复仍使用 JSON 文本。final 对象中的 `summary` 字段存放面向用户的最终答复正文。`FinalResponseChecker` 在结构解析之后，比较成功执行的工具名称与 `sources` 集合；若调用过 `lookup_order` 却漏掉该来源，会生成类似 `missing tool sources: lookup_order` 的反馈。反馈消息以 user 消息追加到后续上下文：
 
 ```python
 [
@@ -60,7 +59,8 @@ Find the shipping status for ORD-1001.
 ```
 
 修正后的 final 必须重新通过结构解析和来源检查，才会展示为成功结果。
-本课保留任务内的完整消息轨迹，不做字符预算检查或压缩；有界的决策次数和修正次数约束修正路径。工具执行异常也可以成为 `tool_error` 反馈，模型据此改用已注册工具。`AgentFeedback` 记录反馈类型、错误说明和修正序号；它不是跨任务经验记忆。修正后的 final 必须重新通过结构解析和来源检查，才会展示为成功结果。
+
+工具执行异常也可以成为 `tool_error` 反馈，模型据此改用已注册工具。`AgentFeedback` 记录反馈类型、错误说明和修正序号；它不是跨任务经验记忆。
 
 每次模型输出位于 Chat Completions 响应的 `choices[0].message.content`。例如最终消息的外层响应：
 
@@ -89,6 +89,7 @@ Find the shipping status for ORD-1001.
 ## 运行时场景
 
 运行时的 `/demo` 使用真实模型，不是离线模拟。输入 `/demo 2` 后，附加指令会引导模型先漏掉 `lookup_order` 来源；若模型遵循指令，检查器会把缺少来源的错误反馈给下一次请求，模型补齐后才显示最终答复。模型输出具有随机性，因此该演示不能保证每次触发目标错误；稳定验证请运行离线测试。
+
 若模型持续给出无效来源，程序达到修正上限后会失败退出，不展示成功答复。`/demo 3` 把修正上限设为 1，便于观察额度耗尽。三个演示场景都需要先运行 `./run.sh`，再在 `Task:` 提示输入 `/demo 1`、`/demo 2` 或 `/demo 3`；每次启动只处理一项任务。
 
 ## 关键代码
@@ -161,7 +162,6 @@ def _add_feedback(self, corrections, messages, raw_action,
     return correction_attempts
 
 ```
-
 ```mermaid
 flowchart TD
     entry["main.py 配置 max_steps 与 max_corrections"] --> build["ContextBuilder 组装初始消息"]
@@ -192,7 +192,7 @@ flowchart TD
 
 ## 课程递进与边界
 
-本课唯一代码起点是 Lesson 05，保留 ContextBuilder、规划、工具执行和结构化最终答复，并新增工具错误/final 来源检查反馈及独立修正上限。Lesson 06 的上下文压缩是相邻能力，不是本课的代码或运行时依赖。本课不对最终答复内容做语义真实性校验、不重试模型 API 错误，也不把经验保存到下一任务；跨任务复用经验由后续扩展课程处理。
+本课唯一代码起点是 Lesson 05，保留 ContextBuilder、规划、工具执行和结构化最终答复，并新增工具错误/final 来源检查反馈及独立修正上限。本课不对最终答复内容做语义真实性校验、不重试模型 API 错误，也不把经验保存到下一任务；跨任务复用经验由后续扩展课程处理。
 
 ## 总结
 

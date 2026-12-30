@@ -16,8 +16,6 @@
 - [x] 添加离线成功、耗尽、协议错误、最终校验失败与调用错误测试。
 - [x] 验证各模型请求/响应和流程日志契约、凭据脱敏。
 - [x] 添加入口、前台启动脚本、README、DESIGN_NOTES 和 requirements。
-- [x] 与新的 Lesson 07 父课快照对齐：移除 AgentContextManager、上下文预算配置/错误及压缩专属测试。
-- [x] 更新谱系说明，明确保留 ContextBuilder、有限反馈与 evaluator 流程，不继承 Lesson 06 压缩。
 - [x] 重跑本课和 Lesson 07 全套离线测试、demo 与启动检查，并记录本次结果。
 
 ## 验证

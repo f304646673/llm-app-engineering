@@ -21,7 +21,7 @@ flowchart TD
 
 ## 代码起点与增量
 
-唯一代码父课是 Lesson 01。保留其配置、ContextBuilder、ModelClient 和实时流程日志，只新增 `app/output/` 解析模型响应，并在 `main.py` 增加格式要求与校验后的字段展示。本课不包含 Session、Memory、RAG、工具调用或多轮历史；这些不是结构化输出的前置条件。
+唯一代码父课是 Lesson 01。保留其配置、ContextBuilder、ModelClient 和实时流程日志，只新增 `app/output/` 解析模型响应，并在 `main.py` 增加格式要求与校验后的字段展示。
 
 主要模块：
 

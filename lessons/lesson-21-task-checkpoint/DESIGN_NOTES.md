@@ -2,7 +2,7 @@
 
 ## 相较代码起点的增量
 
-唯一代码起点是 Lesson 06。保留其上下文管理、计划/重规划、白名单工具、ModelClient 和实时流程日志；新增 `app/checkpoint/store.py`，把当前任务的进度从内存变为可恢复文件。Lesson 16 的任务契约仅提供可选接口参考，Lesson 20 的经验记忆仍是跨任务状态，不作为本课 checkpoint 内容。
+唯一代码起点是 Lesson 06。保留其上下文管理、计划/重规划、白名单工具、ModelClient 和实时流程日志；新增 `app/checkpoint/store.py`，把当前任务的进度从内存变为可恢复文件。Lesson 16 的任务契约可提供 task ID 和目标字段的接口参考；本课 checkpoint 保存当前执行进度，Lesson 20 的经验记忆则复用跨任务的成功做法。
 
 ## 数据契约
 

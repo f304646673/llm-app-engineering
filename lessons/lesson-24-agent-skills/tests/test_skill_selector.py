@@ -53,7 +53,7 @@ class SkillSelectorTests(unittest.TestCase):
         self.assertNotIn("SECRET SHIPPING REFERENCE", str(messages))
 
     def test_null_selection_skips_skill(self):
-        """验证模型可以返回 null 以继续基础规划流程。"""
+        """验证模型可以返回 null 以继续基础工具循环。"""
         client = Mock(spec=ModelClient)
         client.complete.return_value = '{"skill":null}'
 

@@ -4,34 +4,29 @@
 
 ## 规格与计划
 
-- [x] 将课程定位为扩展课，并在 `LESSONS.md` 中登记 Lesson 15 为唯一直接演化父课。
-- [x] 区分经验记录、Skill 包、工具发现和 MCP 的职责边界。
+- [x] 将课程定位为扩展课，并在 `LESSONS.md`、规格和计划中登记 Lesson 04 为唯一直接演化父课。
+- [x] 将 Lesson 24 范围收窄为本地 Skill 包定义、发现、选择和按需加载。
 - [x] 定义元数据发现、严格选择、selected-only 渐进加载和可观察验收标准。
 
 ## 实现
 
-- [x] 从 Lesson 15 选择性复制所需模块，省略经验记忆模块。
+- [x] 从 Lesson 04 选择性复制有界工具循环及所需上下文、模型、输出和工具模块。
+- [x] 移除原有显式 PlanningAgent、计划协议和最终来源集合门槛。
 - [x] 实现 Skill frontmatter 数据契约、仅元数据发现和路径验证。
 - [x] 实现 LLM Skill selector 和严格的名称/null 响应校验。
 - [x] 创建 shipping-status Skill 包及其参考资料。
-- [x] 将 Skill 选择/加载编入父课 PlanningAgent 与工具执行完整流程。
-- [x] 增加 registry、selector、上下文隔离和 mock LLM 集成测试。
-- [x] 编写 README、DESIGN_NOTES 和启动/环境配置说明。
+- [x] 将 Skill 选择/加载接入 Lesson 04 AgentLoop，并验证前序观察进入后续请求。
+- [x] 更新离线集成测试，使流程使用 Lesson 04 的 tool_call/final 协议。
+- [x] 更新 README 与 DESIGN_NOTES，并新增 COURSE_GUIDE.md。
 
 ## 验证
 
-- [x] 在本课自己的 `.venv/` 中运行所有离线测试。
-- [x] 验证选择请求不含 Skill 正文/资源、规划请求只含所选包内容。
+- [x] 在本课环境运行全套离线测试并确认 Lesson 04 循环及 Skill 流程回归通过。
+- [x] 验证选择请求不含 Skill 正文/资源、循环请求只含选中包内容。
 - [x] 验证无效选择/资源引用失败时不执行工具。
-- [x] 验证启动脚本语法、执行权限、无配置退出行为和 ignored 环境路径。
-- [x] 记录实际验证命令与结果；不触发真实 API 请求。
+- [x] 验证启动脚本语法、执行权限和 ignored 环境路径；未移动或覆盖已有根 `.local/.env` 来运行缺配置场景。
+- [x] 更新验证记录，不触发真实 API 请求。
 
 ## 验证记录
 
-- 命令：`PYTHONPATH=. .venv/bin/python -m unittest discover -s tests -q`（Lesson 24 目录）。
-- 结果：57 项离线测试通过，包含父课模型/日志/规划/工具回归及 Skill registry、selector 和端到端流程。
-- 命令：`bash -n run.sh`、`test -x run.sh`、`git check-ignore .local/.env lessons/lesson-24-agent-skills/.venv/`、`git diff --check`。
-- 结果：脚本语法、执行权限、忽略规则和差异格式检查通过。
-- 命令：在无 `.local/.env` 的临时仓库副本运行 `./run.sh`；在本地配置环境运行 `./run.sh </dev/null`。
-- 结果：前者自动准备环境后因缺少 `LLM_API_KEY`/`LLM_MODEL` 以状态码 2 退出；后者将 EOF 作为输入错误以状态码 2 退出；两者均未发出模型请求。系统 Python 缺少 ensurepip，但本课无第三方依赖，启动脚本支持回退，测试使用可用的课程解释器运行。
-- 真实模型 API：未调用。
+验证结果：`python -m unittest discover -s tests -v` 在 Lesson 24 目录运行通过（35 项）；`bash -n run.sh`、`test -x run.sh`、`git check-ignore .local/.env .venv/` 和 `git diff --check` 均通过。Python 诊断未发现错误。离线测试全部 mock 模型，没有请求真实 API。仓库已有根 `.local/.env`，为保护现有本地配置，没有移动或覆盖它来实测 `run.sh` 缺配置分支；该分支的检查逻辑已核读。

@@ -2,7 +2,7 @@
 
 ## 唯一代码起点
 
-唯一直接演化父课是 Lesson 22。它最接近本课的问题：已有任务契约、专责 Worker、受限工具提案、handoff 与冲突安全合并，但 `AgentCoordinator.decompose()` 和执行顺序固定。Lesson 16 只通过 Lesson 22 已采用的 `TaskContract` 数据契约延续，不复制 Lesson 16 源码，也不构成第二个代码起点。
+唯一直接演化父课是 Lesson 22。它最接近本课的问题：已有任务契约、专责 Worker、受限工具提案、handoff 与冲突安全合并，但 `AgentCoordinator.decompose()` 和执行顺序固定。Lesson 16 的任务契约经 Lesson 22 的 `TaskContract` 数据接口延续。
 
 ## 相较 Lesson 22 的增量
 
@@ -14,7 +14,7 @@
 | `main.py` | 新增 order-only / order-plus-shipping 双场景 demo；默认路径请求 Manager 再请求 Worker | 让任务目标改变时的计划差异与真实 LLM 路径可直接观察 |
 | `app/agents/worker.py` | 选择性沿用 Lesson 22 的 worker 实现 | 继续隔离角色上下文，并要求工具名和参数精确匹配协调器授权 |
 
-选择性承接 `config.py`、`console.py`、`context/`、`model/`、`task/`、`tools/`、`output/` 和 `agents/worker.py`。有意不复制 Lesson 22 的 `AgentCoordinator.decompose()`、`_run_order()`、`_run_shipping()`：固定控制流是本课演进对象。没有复制 Lesson 17/18 的工具发现/MCP 或 Lesson 21 的 checkpoint 源码。
+选择性承接 `config.py`、`console.py`、`context/`、`model/`、`task/`、`tools/`、`output/` 和 `agents/worker.py`。重写固定的 `AgentCoordinator.decompose()`、`_run_order()`、`_run_shipping()` 控制流，使 coordinator 能按任务目标动态生成并执行任务图。
 
 ## 数据契约
 

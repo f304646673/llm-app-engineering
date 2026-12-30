@@ -3,7 +3,7 @@
 
 ## 唯一代码起点
 
-本课从 Lesson 01 延续配置、`ContextBuilder`、`ModelClient` 和 `app/console.py`。不从 RAG、Session 或 Memory 快照复制代码；这些能力不参与本课的结构化响应流程。
+本课从 Lesson 01 延续配置、`ContextBuilder`、`ModelClient` 和 `app/console.py`，并新增结构化响应解析与校验。
 
 ## 相较父课的最小增量
 

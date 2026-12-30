@@ -5,12 +5,12 @@
 ## 规格与计划
 
 - [x] 明确可恢复错误、final 来源检查、修正预算和验收标准。
-- [x] 选择 Lesson 05 为唯一代码起点，并记录选择性继承范围；Lesson 06 仅为相邻课程主题。
+- [x] 选择 Lesson 05 为唯一代码起点，并记录选择性继承范围。
 - [x] 明确单次任务运行，不承接 Session、Memory、RAG 或 Workflow。
 
 ## 实现
 
-- [x] 从 Lesson 05 选择性保留规划/重规划、ContextBuilder、模型、输出、工具和实时日志模块；不承接 AgentContextManager。
+- [x] 从 Lesson 05 选择性保留规划/重规划、ContextBuilder、模型、输出、工具和实时日志模块。
 - [x] 在规划执行器中增加有界工具错误反馈和 final 来源修正。
 - [x] 将入口精简为单次任务，只展示检查通过后的成功结果。
 - [x] 删除 Session、Memory、RAG、Workflow、独立 Loop 代码及其旧流程测试。
@@ -29,7 +29,6 @@
 - [x] Lesson 15 离线单测：45 项通过。
 - [x] Lesson 26 离线单测：41 项通过。
 - [x] 三课启动脚本语法和可执行权限检查通过。
-- [x] Lesson 07/15/26 源码不再包含 AgentContextManager、上下文预算或压缩器。
 - [x] `.local/` 与课程 `.venv/` 仍被 Git 忽略。
 - [x] SDD/Markdown 变更 `git diff --check` 通过。
 - [x] 未运行真实模型 API 冒烟测试；运行时结果受模型响应影响，需本地有效凭据。

@@ -93,7 +93,7 @@ Sources: lookup_order, lookup_shipment
 
 ## 课程中的承上启下
 
-本课唯一代码父课是 Lesson 04，选择性继承 ContextBuilder、ModelClient、结构化 final parser、实时日志和工具白名单。Lesson 02 的响应契约经父课承接，不作为第二个代码起点。本课新增可检查的目标/步骤计划，并根据每次工具观察修订计划；与 Lesson 04 直接选择工具动作相比，模型现在必须先说明目标和下一步。Lesson 14 的确定性 Workflow 是另一条扩展，不属于本课依赖。
+本课唯一代码父课是 Lesson 04，选择性继承 ContextBuilder、ModelClient、结构化 final parser、实时日志和工具白名单；Lesson 02 的响应契约经父课承接。本课新增可检查的目标/步骤计划，并根据每次工具观察修订计划；与 Lesson 04 直接选择工具动作相比，模型现在必须先说明目标和下一步。Lesson 14 以确定性状态转移处理固定业务流程，与本课的开放任务规划形成主题对照。
 
 本课仍把完整对话和工具观察不断追加到模型上下文；长任务最终会超出上下文预算。Lesson 06 将在保留目标、计划和已验证事实的前提下管理并压缩 Agent 执行上下文。
 

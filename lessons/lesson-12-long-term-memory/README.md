@@ -51,7 +51,7 @@ LLM_MODEL=your-model-name
 
 ## 与前后课程
 
-本课复制 Lesson 11，并在 Session 内历史之外增加按用户跨 Session 保留的事实。两种 Memory 的存储键、内容来源和生命周期不同。共享产品文档检索由另一条扩展分支 Lesson 13 处理；它从 Lesson 01 起步，不是本课的代码后继，也不把公共知识存入用户事实。
+本课复制 Lesson 11，并在 Session 内历史之外增加按用户跨 Session 保留的事实。两种 Memory 的存储键、内容来源和生命周期不同。Lesson 13 则从 Lesson 01 起步，为回答检索共享产品文档并标注资料来源。
 
 ## 使用步骤与预期结果
 

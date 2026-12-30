@@ -1,4 +1,9 @@
-from app.planning.engine import PlanningAgent, PlanningLoopError, PlanningRunResult
+from app.planning.engine import (
+        FinalResponseValidationError,
+    PlanningAgent,
+    PlanningLoopError,
+    PlanningRunResult,
+)
 from app.planning.protocol import (
     PlanProposal,
     PlanStep,
@@ -7,6 +12,7 @@ from app.planning.protocol import (
 )
 
 __all__ = [
+        "FinalResponseValidationError",
     "PlanProposal",
     "PlanStep",
     "PlanningAgent",

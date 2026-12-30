@@ -2,9 +2,7 @@
 
 ## 唯一代码起点
 
-Lesson 13 的唯一直接父课为 Lesson 01：`lessons/lesson-01-context-engineering`。本课选择性保留其配置、ContextBuilder、ModelClient、console 和必要测试；不从 Lesson 12 或其他 Lesson 复制源码，也不在运行时导入其他课程。
-
-Lesson 02 的来源/结构化输出契约不是本课的第二代码起点；本课只将检索来源作为普通文本上下文及 CLI 来源标签展示。
+Lesson 13 的唯一直接父课为 Lesson 01：`lessons/lesson-01-context-engineering`。本课选择性保留其配置、ContextBuilder、ModelClient、console 和必要测试。检索来源作为普通文本上下文及 CLI 来源标签展示。
 
 ## 模块演进
 

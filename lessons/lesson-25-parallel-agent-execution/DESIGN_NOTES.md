@@ -2,7 +2,7 @@
 
 ## 起点与范围
 
-唯一直接代码父课：Lesson 23 动态 Agent 编排。父课已有任务图、依赖引用、受限工具和 handoff，执行循环串行。本课的单一新增概念是有界并行 fan-out/fan-in；Lesson 21 checkpoint、Lesson 22 fixed-role worker 等仅为课程谱系背景，不复制其源码。
+唯一直接代码父课：Lesson 23 动态 Agent 编排。父课已有任务图、依赖引用、受限工具和 handoff，执行循环串行。本课的单一新增概念是有界并行 fan-out/fan-in。
 
 ## 新增模块与职责
 

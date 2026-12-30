@@ -43,7 +43,7 @@ class SkillSelector:
         if not task:
             raise ValueError("task must not be empty")
         if not skills:
-            print_process("没有可发现的 Skill；继续使用基础规划流程")
+            print_process("没有可发现的 Skill；继续使用基础工具循环")
             return None
 
         descriptors = {skill.name: skill for skill in skills}
@@ -66,7 +66,7 @@ class SkillSelector:
         raw_response = client.complete(messages)
         selected_name = self._parse_response(raw_response)
         if selected_name is None:
-            print_process("模型未选择 Skill；继续使用基础规划流程")
+            print_process("模型未选择 Skill；继续使用基础工具循环")
             return None
         if selected_name not in descriptors:
             raise SkillSelectionError(f"Model selected an unknown Skill: {selected_name}")

@@ -2,7 +2,7 @@
 
 ## 唯一代码起点
 
-本课从 Lesson 02 延续配置、ContextBuilder、ModelClient、console 和 SupportResponse parser。唯一新增的核心能力是一次应用侧工具调用；不复制 Session、Memory 或 RAG 模块。
+本课从 Lesson 02 延续配置、ContextBuilder、ModelClient、console 和 SupportResponse parser，新增一次应用侧工具调用。
 
 ## 模块演进
 

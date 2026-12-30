@@ -3,33 +3,34 @@ import sys
 from pathlib import Path
 
 from app.config import ConfigurationError, Settings
-from app.context import ContextBudgetError, ContextBuilder
+from app.context import ContextBuilder
 from app.console import configure_logging, print_process
-from app.feedback import CorrectionLimitError, FinalResponseValidationError
 from app.model import ModelAPIError, ModelClient
+from app.loop import AgentLoop, ToolLoopError
 from app.output import OutputValidationError
-from app.planning import PlanningAgent, PlanningLoopError, PlanningProtocolError
-from app.skills import SkillCatalog, SkillCatalogError, SkillSelectionError, SkillSelector, render_skill
+from app.skills import (
+    SkillCatalog,
+    SkillCatalogError,
+    SkillSelectionError,
+    SkillSelector,
+    render_skill,
+)
 from app.tools import ToolExecutionError, ToolProtocolError, ToolRegistry
 
 SKILL_ROOT = Path(__file__).resolve().parent / "skills"
 
-PLANNING_INSTRUCTIONS = (
-    "You are a customer-support Agent that completes the user's task using available tools. "
-    "Follow the selected Skill instructions when one is provided; do not invent tool results. "
-    "Return a complete ordered JSON plan with type=plan, a non-empty goal, and a non-empty "
-    "steps array; each step must contain description, tool, and arguments. "
-    "List dependent steps after their prerequisites. For an argument taken from a prior "
-    "tool result, use {\"$from_tool\":{\"tool\":\"lookup_order\","
-    "\"field\":\"tracking_number\"}} as the argument value, not a text placeholder. "
-    "After the full plan batch executes, use tool observations to create a revised plan if needed. "
-    "When complete, return a JSON object with type=final, category, summary, and sources. "
-    "Cite exactly the tools successfully used."
+CUSTOMER_SUPPORT_INSTRUCTIONS = (
+    "You are a customer-support assistant completing the user's task with available tools. "
+    "Follow the selected Skill instructions when one is provided and never invent tool results. "
+    'Return either a JSON tool request with type="tool_call", a tool name, and arguments, '
+    'or a JSON final response with type="final", category, summary, and sources. '
+    "The application executes at most one tool per model turn and returns its actual result "
+    "before asking for the next action. Use tool results to choose later calls."
 )
 
 
 def main() -> int:
-    """运行一次 Skill 发现、按需加载和工具规划任务。
+    """运行一次 Skill 发现、按需加载和有界工具循环任务。
 
     Returns:
         成功时返回 0，输入或配置错误时返回 2，模型或 Skill 流程失败时返回 1。
@@ -49,16 +50,6 @@ def main() -> int:
     if not task:
         print("Please enter a task.", file=sys.stderr)
         return 2
-    try:
-        context_budget = int(os.environ.get("AGENT_CONTEXT_MAX_CHARS", "8192"))
-        agent = PlanningAgent(
-            max_steps=6,
-            context_budget=context_budget,
-            max_corrections=2,
-        )
-    except ValueError as error:
-        print(f"Invalid agent context budget: {error}", file=sys.stderr)
-        return 2
 
     client = ModelClient(settings)
     try:
@@ -74,7 +65,7 @@ def main() -> int:
                 f"{list(loaded_skill.references)}"
             )
         else:
-            print_process("本次任务不使用 Skill，保留基础工具规划能力")
+            print_process("本次任务不使用 Skill，继续使用基础工具循环")
     except (SkillCatalogError, SkillSelectionError) as error:
         print(f"Skill selection failed: {error}", file=sys.stderr)
         return 1
@@ -82,16 +73,17 @@ def main() -> int:
         print(f"Model request failed: {error}", file=sys.stderr)
         return 1
 
-    registry = ToolRegistry()
+    registry = ToolRegistry(secret=settings.api_key)
     background = registry.descriptions()
     if skill_background:
         background = f"{background}\n\n{skill_background}"
     context_builder = ContextBuilder(
-        instructions=PLANNING_INSTRUCTIONS,
+        instructions=CUSTOMER_SUPPORT_INSTRUCTIONS,
         background=background,
     )
+    agent_loop = AgentLoop(max_steps=3)
     try:
-        result = agent.run(
+        result = agent_loop.run(
             client,
             context_builder.build_messages(task),
             registry,
@@ -100,21 +92,16 @@ def main() -> int:
         print(f"Model request failed: {error}", file=sys.stderr)
         return 1
     except (
-        ContextBudgetError,
-        CorrectionLimitError,
-        FinalResponseValidationError,
         OutputValidationError,
-        PlanningLoopError,
-        PlanningProtocolError,
         ToolExecutionError,
         ToolProtocolError,
+        ToolLoopError,
     ) as error:
-        print(f"Agent planning failed: {error}", file=sys.stderr)
+        print(f"Agent loop failed: {error}", file=sys.stderr)
         return 1
 
     print(f"Selected Skill: {selected.name if selected else 'None'}")
-    print(f"Agent planning steps: {result.model_steps}")
-    print(f"Correction attempts: {result.correction_attempts}")
+    print(f"Agent steps: {result.model_steps}")
     print(f"Summary: {result.response.summary}")
     print(
         "Sources: "

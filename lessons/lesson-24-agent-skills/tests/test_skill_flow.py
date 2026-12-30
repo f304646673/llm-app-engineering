@@ -9,37 +9,31 @@ from app.model import ModelClient
 from main import main
 
 
-def plan_response():
-    """构造查询订单并按真实物流单号查询配送的模型计划。"""
+def _tool_request(tool, arguments):
+    """构造 Lesson 04 工具循环使用的单工具请求。
+
+    Args:
+        tool: 计划执行的工具名称。
+        arguments: 当前步骤的参数。
+
+    Returns:
+        tool_call 协议 JSON 文本。
+    """
     return json.dumps(
         {
-            "type": "plan",
-            "goal": "Find shipping status for ORD-1001",
-            "steps": [
-                {
-                    "description": "Look up order and tracking number",
-                    "tool": "lookup_order",
-                    "arguments": {"order_id": "ORD-1001"},
-                },
-                {
-                    "description": "Look up the shipment returned by the order",
-                    "tool": "lookup_shipment",
-                    "arguments": {
-                        "tracking_number": {
-                            "$from_tool": {
-                                "tool": "lookup_order",
-                                "field": "tracking_number",
-                            }
-                        }
-                    },
-                },
-            ],
+            "type": "tool_call",
+            "name": tool,
+            "arguments": arguments,
         }
     )
 
 
-def final_response():
-    """构造引用两个成功工具的 final 响应。"""
+def _final():
+    """构造引用两个成功工具的 final 响应。
+
+    Returns:
+        final 协议 JSON 文本。
+    """
     return json.dumps(
         {
             "type": "final",
@@ -51,7 +45,7 @@ def final_response():
 
 
 class SkillFlowTests(unittest.TestCase):
-    """验证 Skill 选择、按需加载和父课工具规划组成完整 CLI 流程。"""
+    """验证 Skill 选择、按需加载和有界工具循环组成完整流程。"""
 
     def test_cli_eof_returns_input_error_without_model_request(self):
         """验证 stdin 关闭时返回输入错误且不创建模型客户端。"""
@@ -73,14 +67,23 @@ class SkillFlowTests(unittest.TestCase):
         self.assertIn("Please enter a task.", stderr.getvalue())
         model_client.assert_not_called()
 
-    def test_selected_skill_changes_planning_context_and_tool_flow(self):
-        """验证选择请求只含目录元数据，后续计划使用已加载 Skill 完成工具流程。"""
+    def test_selected_skill_changes_context_and_uses_actual_observation(self):
+        """验证所选 Skill 进入工具循环，并由实际订单观察驱动后续调用。"""
         client = Mock(spec=ModelClient)
-        client.complete.side_effect = [
+        responses = [
             '{"skill":"shipping-status"}',
-            plan_response(),
-            final_response(),
+            _tool_request("lookup_order", {"order_id": "ORD-1001"}),
+            _tool_request("lookup_shipment", {"tracking_number": "TRK-1001"}),
+            _final(),
         ]
+        requests = []
+
+        def complete(messages):
+            """保存本轮请求快照并返回预设模型响应。"""
+            requests.append([dict(message) for message in messages])
+            return responses.pop(0)
+
+        client.complete.side_effect = complete
         stdout = StringIO()
         stderr = StringIO()
         with (
@@ -96,29 +99,27 @@ class SkillFlowTests(unittest.TestCase):
             result = main()
 
         self.assertEqual(result, 0)
-        self.assertEqual(client.complete.call_count, 3)
-        selection_messages = client.complete.call_args_list[0].args[0]
-        selection_payload = json.loads(selection_messages[1]["content"])
+        self.assertEqual(len(requests), 4)
+        selection_payload = json.loads(requests[0][1]["content"])
         self.assertEqual(set(selection_payload), {"task", "skills"})
-        self.assertEqual(
-            set(selection_payload["skills"][0]), {"name", "description"}
-        )
-        self.assertNotIn("Shipping status workflow", str(selection_messages))
-        self.assertNotIn("in_transit means", str(selection_messages))
+        self.assertEqual(set(selection_payload["skills"][0]), {"name", "description"})
+        self.assertNotIn("Shipping status workflow", str(requests[0]))
+        self.assertNotIn("in_transit means", str(requests[0]))
 
-        planning_messages = client.complete.call_args_list[1].args[0]
-        planning_context = planning_messages[0]["content"]
-        self.assertIn("Shipping status workflow", planning_context)
-        self.assertIn("`in_transit` means the carrier", planning_context)
-        self.assertIn("Selected Skill: shipping-status", planning_context)
-        self.assertIn("tracking_number", str(planning_messages))
-        self.assertIn("TRK-1001", stdout.getvalue())
+        first_plan = requests[1]
+        first_context = first_plan[0]["content"]
+        self.assertIn("Shipping status workflow", first_context)
+        self.assertIn("`in_transit` means the carrier", first_context)
+        second_plan = requests[2]
+        self.assertIn("Tool result for lookup_order", str(second_plan))
+        self.assertIn('"tracking_number": "TRK-1001"', str(second_plan))
+        self.assertNotIn("Tool result for lookup_shipment", str(second_plan))
         self.assertIn("Selected Skill: shipping-status", stdout.getvalue())
         self.assertIn("Sources: lookup_order, lookup_shipment", stdout.getvalue())
-        self.assertEqual(stderr.getvalue(), "")
+        self.assertNotIn("Agent loop failed", stderr.getvalue())
 
-    def test_unknown_skill_stops_before_planning(self):
-        """验证模型选择目录外 Skill 后不加载资源或调用规划器。"""
+    def test_unknown_skill_stops_before_loop(self):
+        """验证模型选择目录外 Skill 后不加载资源或执行工具。"""
         client = Mock(spec=ModelClient)
         client.complete.return_value = '{"skill":"not-in-catalog"}'
         stdout = StringIO()
@@ -140,13 +141,14 @@ class SkillFlowTests(unittest.TestCase):
         self.assertIn("unknown Skill", stderr.getvalue())
         self.assertNotIn("lookup_order", stdout.getvalue())
 
-    def test_null_skill_selection_keeps_base_tool_workflow(self):
-        """验证模型不选 Skill 时仍可以由 Lesson 15 工具规划流程完成任务。"""
+    def test_null_skill_keeps_base_tool_workflow(self):
+        """验证不选择 Skill 时仍可使用基础逐步工具流程。"""
         client = Mock(spec=ModelClient)
         client.complete.side_effect = [
             '{"skill":null}',
-            plan_response(),
-            final_response(),
+            _tool_request("lookup_order", {"order_id": "ORD-1001"}),
+            _tool_request("lookup_shipment", {"tracking_number": "TRK-1001"}),
+            _final(),
         ]
         stdout = StringIO()
         with (
@@ -162,10 +164,11 @@ class SkillFlowTests(unittest.TestCase):
             result = main()
 
         self.assertEqual(result, 0)
-        planning_messages = client.complete.call_args_list[1].args[0]
-        planning_context = planning_messages[0]["content"]
-        self.assertNotIn("Shipping status workflow", planning_context)
-        self.assertEqual(client.complete.call_count, 3)
+        self.assertEqual(client.complete.call_count, 4)
+        self.assertNotIn(
+            "Shipping status workflow",
+            client.complete.call_args_list[1].args[0][0]["content"],
+        )
         self.assertIn("Selected Skill: None", stdout.getvalue())
 
 

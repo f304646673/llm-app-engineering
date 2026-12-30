@@ -81,7 +81,7 @@ Accepted route: regional -> last_mile
 Goal verified by local environment: yes
 ```
 
-若模型把 regional 排在 express 前面，首个尝试就会变为 regional，显示 LLM 排序实际改变搜索过程；模型措辞和排序非确定，稳定验收点是只接受合法 ID 完整排列、搜索严格按其顺序尝试、只有到达 customer 才成功。Lesson 05 每轮执行计划首步并依据观察重规划；本课继承其 ModelClient、ContextBuilder、流程日志和 `PlanStep` 数据边界，但为同一状态保留全部合法选项并用有预算 DFS 回退。Lesson 05 比 Lesson 04 更适合作为唯一父课，因为 04 提供工具循环但没有显式计划步骤契约。Lesson 07 的验证条件只作概念参考，Lesson 17 工具目录可选且不是依赖。当前状态仅为本地可逆模拟，不能推断外部副作用可撤销；后续扩展可把经校验的搜索结果作为 Lesson 20 经验治理的证据。
+若模型把 regional 排在 express 前面，首个尝试就会变为 regional，显示 LLM 排序实际改变搜索过程；模型措辞和排序非确定，稳定验收点是只接受合法 ID 完整排列、搜索严格按其顺序尝试、只有到达 customer 才成功。Lesson 05 每轮执行计划首步并依据观察重规划；本课继承其 ModelClient、ContextBuilder、流程日志和 `PlanStep` 数据边界，但为同一状态保留全部合法选项并用有预算 DFS 回退。Lesson 05 比 Lesson 04 更适合作为唯一父课，因为 04 提供工具循环但没有显式计划步骤契约。结果验证条件由本课应用侧判定；若使用工具目录，Lesson 17 可为搜索提供合法动作候选。当前状态仅为本地可逆模拟，不能推断外部副作用可撤销；后续扩展可把经校验的搜索结果作为 Lesson 20 经验治理的证据。
 
 ## 非目标
 

@@ -5,23 +5,21 @@ from pathlib import Path
 from app.config import ConfigurationError, Settings
 from app.context import ContextBuilder
 from app.console import configure_logging, print_process
-from app.feedback import CorrectionLimitError, FinalResponseValidationError
 from app.memory import ExperienceStorageError, ExperienceStore, render_experiences
 from app.model import ModelAPIError, ModelClient
 from app.output import OutputValidationError
 from app.planning import PlanningAgent, PlanningLoopError, PlanningProtocolError
+from app.planning import FinalResponseValidationError
 from app.tools import ToolExecutionError, ToolProtocolError, ToolRegistry
 
 EXPERIENCE_PATH = Path(__file__).resolve().parent / ".local" / "experiences.json"
 
 PLANNING_INSTRUCTIONS = (
     "You are a customer-support Agent that completes the user's task using available tools. "
-    "Return a complete ordered JSON plan with type=plan, a non-empty goal, and a non-empty "
-    "steps array; each step must contain description, tool, and arguments. "
-    "List dependent steps after their prerequisites. For an argument taken from a prior "
-    "tool result, use {\"$from_tool\":{\"tool\":\"lookup_order\","
-    "\"field\":\"tracking_number\"}} as the argument value, not a text placeholder. "
-    "After the full plan batch executes, use all tool observations to create a revised plan if needed. "
+    "Return a JSON plan with type=plan, a non-empty goal, and a non-empty steps array; "
+    "each step must contain description, tool, and arguments. The application executes "
+    "only one step, then asks you to replan using the actual tool observation. "
+    "Do not use placeholders or references to future tool results. "
     "When complete, return a JSON object with "
     "type=final, category, summary, and sources. Cite exactly the tools successfully used. "
     "Never invent tool results."
@@ -29,7 +27,7 @@ PLANNING_INSTRUCTIONS = (
 
 
 def main() -> int:
-    """执行单次带反馈修正的规划任务并展示检查通过的答复。
+    """执行逐步规划任务，并在来源检查通过后保存通用经验。
 
     Returns:
         成功时返回 0，输入或配置错误时返回 2，模型/任务失败时返回 1。
@@ -64,7 +62,7 @@ def main() -> int:
         preferred_tool_sequence = ()
         print_process("未找到达到相似度阈值的经验，本次从当前任务开始规划")
 
-    agent = PlanningAgent(max_steps=6, max_corrections=2)
+    agent = PlanningAgent(max_steps=6)
 
     tool_registry = ToolRegistry()
     background = tool_registry.descriptions()
@@ -85,7 +83,6 @@ def main() -> int:
         print(f"Model request failed: {error}", file=sys.stderr)
         return 1
     except (
-        CorrectionLimitError,
         FinalResponseValidationError,
         OutputValidationError,
         PlanningLoopError,
@@ -93,7 +90,7 @@ def main() -> int:
         ToolExecutionError,
         ToolProtocolError,
     ) as error:
-        print(f"Agent feedback failed: {error}", file=sys.stderr)
+        print(f"Agent planning failed: {error}", file=sys.stderr)
         return 1
 
     if result.tool_executions:
@@ -113,7 +110,6 @@ def main() -> int:
         print_process("本次没有成功的工具轨迹，不提炼可复用经验")
 
     print(f"Agent planning steps: {result.model_steps}")
-    print(f"Correction attempts: {result.correction_attempts}")
     print(f"Summary: {result.response.summary}")
     print(
         "Sources: "

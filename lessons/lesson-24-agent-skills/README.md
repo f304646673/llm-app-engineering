@@ -2,7 +2,7 @@
 
 ## 需求引子
 
-Lesson 15 能复用经验证的通用触发词和工具顺序，但经验条目不是由作者维护的完整流程说明，也没有按任务选择并加载说明/参考资料的运行机制。本课是从 Lesson 15 分出的可选扩展，唯一代码父课为 Lesson 15。
+Lesson 04 已能在有界循环中调用工具并把真实结果交回模型，但缺少可发现、可按需加载的任务说明与参考资料。本课把作者维护的能力封装为 Skill，并且只在当前任务选中时加载完整内容；唯一代码父课为 Lesson 04。
 
 ## 核心原理
 
@@ -15,20 +15,23 @@ flowchart TD
     chosen -- "否" --> base["不注入 Skill 内容"]
     load --> context["ContextBuilder 合并 Skill 背景与工具说明"]
     base --> context
-    context --> planner["PlanningAgent 生成有序计划"]
-    planner --> tools["ToolRegistry 执行订单/配送工具"]
-    tools --> final["校验实际工具来源并输出结果"]
+    context --> loop["Lesson 04 AgentLoop 请求下一动作"]
+    loop --> action{"工具请求还是 final？"}
+    action -->|tool_call| tools["校验并执行一个已注册工具"]
+    tools --> observation["真实观察追加到下一轮消息"]
+    observation --> loop
+    action -->|final| final["解析结构化客服答复"]
 ```
 
-每个包以 `skills/<skill-name>/SKILL.md` 为入口。frontmatter 使用 JSON 对象语法（属于 YAML 语法子集），本课用标准库解析 `name`、`description` 和可选 `references`。首次选择时只向模型发送名称和描述；模型选中本地 Skill 后，加载器才读取完整说明及明确列出的 Markdown 参考资料。完整内容随后与父课工具描述一同加入规划上下文。
+每个包以 `skills/<skill-name>/SKILL.md` 为入口。frontmatter 使用 JSON 对象语法（属于 YAML 语法子集），本课用标准库解析 `name`、`description` 和可选 `references`。首次选择时只向模型发送名称和描述；模型选中本地 Skill 后，加载器才读取完整说明及明确列出的 Markdown 参考资料。完整内容随后与父课工具描述一同加入工具循环上下文。
 
-这三步共同构成 Skill 包的发现和渐进加载生命周期：元数据让能力可被挑选，选中后再把具体程序性知识提供给规划器。工具执行与最终来源校验仍由 Lesson 15 承接的模块负责。
+这三步共同构成 Skill 包的发现和渐进加载生命周期：元数据让能力可被挑选，选中后再把具体操作说明提供给模型。随后 Lesson 04 的 `AgentLoop` 继续使用 `tool_call`/`final` 协议，每轮最多执行一个工具，并把真实观察加入下一轮消息；Skill 内容因此会影响当前任务，而不是只被读取后丢弃。
 
 ## 模块与目录
 
 - `app/skills/catalog.py`：解析 Skill 元数据、发现本地包、验证路径并按需加载所选正文和参考资料。
 - `app/skills/selector.py`：用模型在轻量目录中选择已发现 Skill 或返回 `null`，拒绝未知名称和额外字段。
-- `app/context/`、`app/model/`、`app/planning/`、`app/feedback/`、`app/output/`、`app/tools/`、`app/console.py`：选择性承接 Lesson 15 的上下文、模型、规划/反馈、来源校验、工具和实时日志流程。
+- `app/loop/`、`app/context/`、`app/model/`、`app/output/`、`app/tools/`、`app/console.py`：选择性承接 Lesson 04 的有界循环、上下文、模型、结构化响应、工具和实时日志流程。
 - `skills/shipping-status/`：示例 Skill，说明订单查询、真实 tracking number handoff 和配送状态解释。
 - `tests/`：元数据解析、路径验证、选择输入隔离和 mock LLM 端到端测试。
 
@@ -73,19 +76,19 @@ PYTHONPATH=. .venv/bin/python -m unittest discover -s tests -v
 Find shipping status for ORD-1001
 ```
 
-正常情况下可观察到两个模型阶段。第一阶段的实际请求体只包含当前任务及 `shipping-status` 的名称/描述，不包含 Skill 正文和参考资料；模型选择它后，流程日志才显示按需加载。第二阶段的规划上下文包含 Skill 操作说明和配送状态参考资料。规划器随后使用 `lookup_order` 查询订单，从结果取得 `TRK-1001`，再把该值交给 `lookup_shipment`；最终 `Sources` 仅列出实际成功执行的工具。
+正常情况下可观察到 Skill 选择和工具循环两个阶段。选择请求只包含当前任务以及 `shipping-status` 的名称/描述，不包含正文和参考资料；模型选中后才加载这些内容。随后循环上下文带有 Skill 操作说明与配送参考，模型请求 `lookup_order`，收到真实结果后再请求 `lookup_shipment`，并把结果中的 `TRK-1001` 用作参数。模型最后返回结构化答复；模型措辞和调用轮数可能变化。
 
-模型回复不确定，可能选择 `null`，这时流程不加载 Skill 内容，仍可使用 Lesson 15 的基础工具规划能力。稳定验收点是：选择请求不带包正文、只有选中的 Skill 内容进入下一阶段、配送参数来自订单工具结果，且最终来源通过校验。若模型返回目录外名称或错误协议，流程会在加载资源和执行工具之前失败。
+模型回复不确定，可能选择 `null`，这时流程不加载 Skill 内容，但仍可使用 Lesson 04 的基础有界工具循环。稳定验收点是：选择请求不带包正文、只有选中的 Skill 内容进入后续循环上下文、配送参数来自订单工具的真实观察。若模型返回目录外名称或错误协议，流程会在加载资源和执行工具之前失败。
 
 这样安排先展示轻量目录、再展示完整上下文的差异；最后接上真实工具流程，证明 Skill 不只是被读取的文件，而会影响当前任务的执行步骤。
 
 ## 课程中的承上启下
 
-唯一代码起点是 Lesson 15。它提供模型客户端、Context、PlanningAgent、反馈修正、本地工具和最终来源校验。本课省略其 `memory/experience.py`：Lesson 15 回答“过去哪些通用步骤经验证有效”，本课回答“某项作者维护能力由哪些说明/资料构成，以及何时加载”。相同的物流任务因此从“经验影响计划顺序”变为“模型先发现 Skill、再把选中流程加载进规划上下文”。
+唯一代码起点是 Lesson 04。它提供模型客户端、Context、有界工具循环、结构化 final 和本地工具。本课保留这条多步任务闭环，只新增作者维护的 Skill 包、轻量目录发现、严格选择及选中后加载。相同的物流任务因此从“模型直接使用工具循环”变为“模型先发现并加载相关 Skill，再按 Skill 说明使用工具”。
 
-Lesson 17 的工具发现管理可执行工具目录，Lesson 18 的 MCP 处理工具服务协议；Skill 包提供指导 Agent 如何组织任务和使用已有工具的说明，不替代两者。本课不从 Lesson 17/18 复制代码，也不要求它们作为前置。
+Lesson 17 的工具发现管理可执行工具目录，Lesson 18 的 MCP 处理工具服务协议；Skill 包提供指导 Agent 如何组织任务和使用已有工具的说明，与工具发现和服务互操作形成不同但可组合的能力。
 
-当前实现只选择一个本地 Skill，不支持多 Skill 组合、远程分发或复杂版本治理；这些是后续可选扩展，不属于本课主概念。
+当前实现只选择一个本地 Skill，不支持多 Skill 组合、远程分发或复杂版本治理；这些是后续独立扩展，不属于本课主概念。Lesson 04 的循环上限仍约束模型请求次数。
 
 ## 本课边界
 

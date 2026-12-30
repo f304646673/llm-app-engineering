@@ -2,7 +2,7 @@
 
 ## 相较代码起点的增量
 
-唯一代码父课是 Lesson 05。它比 Lesson 04 更适合，因为本课需要从显式模型规划步骤演进，而不是从仅有逐步工具循环开始。本课选择性承接 Lesson 05 的 ModelClient、Settings、ContextBuilder、流程日志和 `PlanStep` 数据边界；不依赖其客服输出 schema、工具注册表或顺序执行用的 `PlanningAgent`。Lesson 07 的结果校验思想只作为接口参考，不复制反馈实现。
+唯一代码父课是 Lesson 05，因为本课从显式计划步骤演进到同一状态下的分支排序与回退。承接其 ModelClient、Settings、ContextBuilder、流程日志和 `PlanStep` 数据边界；搜索状态与分支成功条件由本课定义，Lesson 07 的结果校验思想可作为接口参考。
 
 相较父课每轮只执行模型计划第一步并在观察后重规划，本课的 `ModelBranchRanker` 将当前目标、状态和环境允许的全部动作交给 LLM 排序。模型排序决定 DFS 实际尝试顺序；`BranchSearchAgent` 执行动作预算、状态恢复和路径枚举。LLM 不能添加候选、改变路线结果或宣布任务完成。
 

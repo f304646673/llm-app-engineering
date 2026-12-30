@@ -21,7 +21,10 @@ class ExperienceStoreTests(unittest.TestCase):
 
     def test_saves_only_general_terms_and_retrieves_similar_task_after_reload(self):
         """验证持久化只保留通用经验，并可命中相似的新任务。"""
-        task = "Find shipping status for ORD-1001"
+        task = (
+            "Find shipping status for ORD-1001. Look up the order first, then use "
+            "its returned tracking number to check the shipment."
+        )
         saved = self.store.save_verified(
             task,
             ["lookup_order", "lookup_shipment"],
@@ -29,7 +32,10 @@ class ExperienceStoreTests(unittest.TestCase):
         )
 
         reloaded = ExperienceStore(self.path)
-        matches = reloaded.find_relevant("Check the shipping status for ORD-1002")
+        matches = reloaded.find_relevant(
+            "Find shipping status for ORD-1002. Look up the order first, then use "
+            "its returned tracking number to check the shipment."
+        )
         file_text = self.path.read_text(encoding="utf-8")
         context = render_experiences(matches)
 
@@ -38,6 +44,8 @@ class ExperienceStoreTests(unittest.TestCase):
         self.assertEqual(matches[0].tool_sequence, ["lookup_order", "lookup_shipment"])
         self.assertIn("lookup_order -> lookup_shipment", context)
         self.assertIn("evidence: lookup_order, lookup_shipment", context)
+        self.assertIn("actual values from prior tool observations", context)
+        self.assertNotIn("structured references", context)
         self.assertNotIn("ORD-1001", file_text)
         self.assertNotIn(task, file_text)
 

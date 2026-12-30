@@ -2,21 +2,16 @@ import json
 from dataclasses import dataclass
 from typing import List, Mapping, Sequence
 
-from app.context import AgentContextManager
 from app.console import print_context, print_process
-from app.feedback import (
-    AgentFeedback,
-    CorrectionLimitError,
-    FinalResponseChecker,
-    FinalResponseValidationError,
-)
 from app.model import ModelClient
 from app.output import SupportResponse
 from app.planning.protocol import (
     PlanProposal,
+    PlanStep,
     PlanningProtocolError,
     parse_planning_action,
 )
+from app.planning.source_checker import FinalResponseValidationError, validate_sources
 from app.tools import ToolExecution, ToolExecutionError, ToolRegistry
 
 
@@ -32,28 +27,16 @@ class PlanningRunResult:
     plans: List[PlanProposal]
     tool_executions: List[ToolExecution]
     model_steps: int
-    context_compressions: int
-    characters_before: int
-    characters_after: int
-    corrections: List[AgentFeedback]
-    correction_attempts: int
 
 
 class PlanningAgent:
-    """逐步执行计划，并根据工具观察请求模型修订计划。"""
+    """每轮执行一个工具，并根据实际观察请求模型重新规划。"""
 
-    def __init__(
-        self,
-        max_steps: int = 6,
-        context_budget: int = 8192,
-        max_corrections: int = 2,
-    ):
+    def __init__(self, max_steps: int = 6):
         """初始化 Agent 的模型决策次数上限。
 
         Args:
             max_steps: 包含计划和最终答复在内的最大模型决策次数。
-            context_budget: 每次模型请求允许的消息正文字符总数。
-            max_corrections: 当前任务允许处理的反馈次数。
 
         Raises:
             ValueError: 上限不是正整数时抛出。
@@ -61,47 +44,36 @@ class PlanningAgent:
         if not isinstance(max_steps, int) or isinstance(max_steps, bool) or max_steps <= 0:
             raise ValueError("max_steps must be a positive integer")
         self.max_steps = max_steps
-        self.context_manager = AgentContextManager(max_chars=context_budget)
-        if (
-            not isinstance(max_corrections, int)
-            or isinstance(max_corrections, bool)
-            or max_corrections < 0
-        ):
-            raise ValueError("max_corrections must be a non-negative integer")
-        self.max_corrections = max_corrections
-        self.response_checker = FinalResponseChecker()
 
     def run(
         self,
         client: ModelClient,
         messages: Sequence[Mapping[str, str]],
         registry: ToolRegistry,
+        preferred_tool_sequence: Sequence[str] = (),
     ) -> PlanningRunResult:
-        """获取计划、执行首个动作并将观察交回模型，直到任务完成。
+        """执行单个工具并把观察交回模型，直到任务完成。
 
         Args:
             client: 返回模型文本的客户端。
             messages: 当前任务的 system、历史和 user 消息。
             registry: 提供白名单工具的注册表。
+            preferred_tool_sequence: 可选经验顺序，只能选择模型当前提出的工具。
 
         Returns:
-            包含最终答复、每次计划和工具执行结果的运行记录。
+            包含最终答复、计划、工具执行结果和模型步数的运行记录。
 
         Raises:
             PlanningLoopError: 决策上限耗尽且模型仍在规划时抛出。
             PlanningProtocolError: 模型计划结构无效时抛出。
             ToolExecutionError: 计划请求的工具无效或参数非法时抛出。
+            FinalResponseValidationError: final 来源与成功执行工具不完全一致时抛出。
         """
         current_messages = [dict(message) for message in messages]
-        task_context = [dict(message) for message in messages]
         plans = []
         executions = []
-        observations = []
-        corrections = []
-        correction_attempts = 0
-        context_compressions = 0
-        characters_before = 0
-        characters_after = 0
+        preference_index = 0
+        preference_active = bool(preferred_tool_sequence)
         secret = getattr(getattr(client, "settings", None), "api_key", "")
         if not isinstance(secret, str):
             secret = ""
@@ -116,36 +88,9 @@ class PlanningAgent:
                 None.
             """
             print_process(message, secret)
-        goal = next(
-            (
-                message["content"]
-                for message in reversed(task_context)
-                if message.get("role") == "user"
-            ),
-            "",
-        )
 
         for model_step in range(1, self.max_steps + 1):
-            latest_plan = plans[-1] if plans else None
-            context_result = self.context_manager.prepare(
-                current_messages,
-                task_context,
-                latest_plan.goal if latest_plan else goal,
-                latest_plan,
-                observations,
-                [item.as_payload() for item in corrections],
-            )
-            if context_result.compressed:
-                context_compressions += 1
-            characters_before = context_result.characters_before
-            characters_after = context_result.characters_after
-            current_messages = context_result.messages
             print_context(model_step, current_messages, secret)
-            log_process(
-                f"第 {model_step} 次 LLM 上下文已准备：压缩={context_result.compressed}，"
-                f"字符数 {characters_before}->{characters_after}，目标={goal}，"
-                f"计划={latest_plan}，工具观察={observations}，反馈={corrections}"
-            )
             log_process(
                 f"第 {model_step} 次 LLM 请求开始，当前上下文消息数={len(current_messages)}"
             )
@@ -156,61 +101,36 @@ class PlanningAgent:
                     f"LLM 响应解析为 final：category={action.category}，"
                     f"summary={action.summary}，sources={action.sources}"
                 )
-                try:
-                    self.response_checker.check(
-                        action, [execution.name for execution in executions]
-                    )
-                except FinalResponseValidationError as error:
-                    log_process(f"final 校验失败，反馈给下一次 LLM：{error}")
-                    correction_attempts = self._add_feedback(
-                        corrections,
-                        current_messages,
-                        raw_action,
-                        "final_check",
-                        str(error),
-                        correction_attempts,
-                        secret,
-                    )
-                    continue
-                return PlanningRunResult(
-                    action,
-                    plans,
-                    executions,
-                    model_step,
-                    context_compressions,
-                    characters_before,
-                    characters_after,
-                    corrections,
-                    correction_attempts,
-                )
+                validate_sources(action, [execution.name for execution in executions])
+                return PlanningRunResult(action, plans, executions, model_step)
+
             if model_step == self.max_steps:
                 raise PlanningLoopError(
                     f"maximum planning steps reached ({self.max_steps}) before final response"
                 )
 
             plans.append(action)
-            next_step = action.steps[0]
+            next_step = self._select_step(action, preferred_tool_sequence, preference_index)
+            if preference_active:
+                expected_tool = preferred_tool_sequence[preference_index]
+                if next_step.tool == expected_tool:
+                    preference_index += 1
+                    preference_active = preference_index < len(preferred_tool_sequence)
+                    log_process(f"经验执行偏好：当前计划提出的 {next_step.tool} 被优先选择")
+                else:
+                    preference_active = False
+                    log_process(
+                        f"经验建议下一工具={expected_tool} 未出现在当前计划；"
+                        "按模型计划首步继续，本任务不再套用该经验顺序"
+                    )
+
             log_process(
                 f"LLM 响应解析为计划：goal={action.goal}；"
                 f"下一工具={next_step.tool}，arguments={next_step.arguments}"
             )
             log_process(f"调用工具 {next_step.tool}，入参={next_step.arguments}")
-            try:
-                result = registry.execute(next_step.tool, next_step.arguments)
-            except ToolExecutionError as error:
-                log_process(f"工具 {next_step.tool} 执行失败，将错误反馈给下一次 LLM：{error}")
-                correction_attempts = self._add_feedback(
-                    corrections,
-                    current_messages,
-                    raw_action,
-                    "tool_error",
-                    str(error),
-                    correction_attempts,
-                    secret,
-                )
-                continue
+            result = registry.execute(next_step.tool, next_step.arguments)
             executions.append(ToolExecution(name=next_step.tool, result=result))
-            observations.append({"tool": next_step.tool, "result": result})
             tool_message = (
                 f"Tool result for {next_step.tool}: "
                 f"{json.dumps(result, ensure_ascii=False, sort_keys=True)}"
@@ -222,60 +142,31 @@ class PlanningAgent:
                     {"role": "user", "content": tool_message},
                 ]
             )
-            log_process(
-                f"已将模型计划和工具观察加入下一次 LLM 上下文：{tool_message}"
-            )
+            log_process(f"已将模型计划和工具观察加入下一次 LLM 上下文：{tool_message}")
         raise PlanningLoopError("planning agent ended without a final response")
 
-    def _add_feedback(
-        self,
-        corrections: List[AgentFeedback],
-        messages: List[dict],
-        raw_action: str,
-        kind: str,
-        message: str,
-        correction_attempts: int,
-        secret: str,
-    ) -> int:
-        """将可恢复错误反馈给模型并增加修正计数。
+    @staticmethod
+    def _select_step(
+        proposal: PlanProposal,
+        preferred_tool_sequence: Sequence[str],
+        preference_index: int,
+    ) -> PlanStep:
+        """从当前模型提议中选择经验建议工具，否则使用模型首步。
 
         Args:
-            corrections: 当前任务反馈轨迹。
-            messages: 后续模型请求使用的消息列表。
-            raw_action: 刚收到的模型计划或最终答复。
-            kind: 反馈类型。
-            message: 反馈说明。
-            correction_attempts: 已用修正次数。
-            secret: 需要从流程输出中遮盖的凭据。
+            proposal: 当前模型返回的完整候选计划。
+            preferred_tool_sequence: 已验证经验中的工具顺序。
+            preference_index: 本任务尚未消费的经验顺序位置。
 
         Returns:
-            更新后的修正次数。
-
-        Raises:
-            CorrectionLimitError: 修正次数已达到上限时抛出。
+            将在本轮执行的单个模型计划步骤。
         """
-        if correction_attempts >= self.max_corrections:
-            raise CorrectionLimitError(
-                f"maximum correction attempts reached ({self.max_corrections}): {message}"
+        if preference_index < len(preferred_tool_sequence):
+            preferred_tool = preferred_tool_sequence[preference_index]
+            match = next(
+                (step for step in proposal.steps if step.tool == preferred_tool),
+                None,
             )
-        correction_attempts += 1
-        feedback = AgentFeedback(kind, message, correction_attempts)
-        corrections.append(feedback)
-        print_process(
-            f"已将修正反馈加入下一次 LLM 上下文：kind={kind}，"
-            f"attempt={correction_attempts}，message={message}",
-            secret,
-        )
-        messages.extend(
-            [
-                {"role": "assistant", "content": raw_action},
-                {
-                    "role": "user",
-                    "content": (
-                        f"Execution feedback ({kind}, correction "
-                        f"{correction_attempts}): {message}. Revise your plan or response."
-                    ),
-                },
-            ]
-        )
-        return correction_attempts
+            if match is not None:
+                return match
+        return proposal.steps[0]

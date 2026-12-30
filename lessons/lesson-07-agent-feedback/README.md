@@ -2,7 +2,7 @@
 
 ## 需求引子
 
-Lesson 05 能根据工具观察调整计划，但工具调用失败或最终答复漏掉工具来源时，Agent 仍缺少有界的修正路径。本课直接扩展它的规划循环，将可诊断的工具错误和 final 检查结果作为下一次模型请求的反馈。Lesson 06 的上下文压缩是相邻能力，不是本课的代码依赖。
+Lesson 05 能根据工具观察调整计划，但工具调用失败或最终答复漏掉工具来源时，Agent 仍缺少有界的修正路径。本课直接扩展它的规划循环，将可诊断的工具错误和 final 检查结果作为下一次模型请求的反馈。
 
 ## 核心流程
 
@@ -29,7 +29,7 @@ flowchart TD
 
 - `app/feedback/`：定义反馈记录、修正上限异常和 final 来源检查器。
 - `app/planning/engine.py`：延续 Lesson 05 的计划执行和重规划，在工具失败或 final 检查失败时驱动有限修正。
-- `app/context/`：只使用 Lesson 05 的 ContextBuilder 组装 system 规则、工具说明和任务，不包含上下文压缩。
+- `app/context/`：使用 Lesson 05 的 ContextBuilder 组装 system 规则、工具说明和任务。
 - `app/tools/`、`app/model/`、`app/output/`：延续工具注册表、模型客户端及结构化 final 契约。
 - `main.py`：接收一条任务并展示检查通过后的结果，不读写跨任务状态。
 
@@ -145,8 +145,7 @@ Find the shipping status for ORD-1001
 
 ## 课程演进
 
-Lesson 07 的唯一代码起点是 Lesson 05。它选择性延续计划/重规划、ContextBuilder、模型/输出契约、工具注册表和实时日志，并新增结构化反馈、final 来源检查和独立修正预算。Lesson 06 的上下文压缩仍是独立主题，不复制其 AgentContextManager；本课以有界决策和修正次数限制消息增长。
-本课不沉淀跨任务经验，也不判断最终答复内容的语义真实性。后续 Lesson 15 从已验证轨迹提炼可复用经验，解决相似任务重复犯错的问题。
+Lesson 07 的唯一代码起点是 Lesson 05。它选择性延续计划/重规划、ContextBuilder、模型/输出契约、工具注册表和实时日志，并新增结构化反馈、final 来源检查和独立修正预算。本课不沉淀跨任务经验，也不判断最终答复内容的语义真实性。后续 Lesson 15 从已验证轨迹提炼可复用经验，解决相似任务重复犯错的问题。
 
 ## 非目标
 

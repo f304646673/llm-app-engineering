@@ -78,7 +78,7 @@ Sources: shipping-tracking, returns-policy
 
 ## 课程演进
 
-Lesson 13 是扩展分支，唯一代码起点为 Lesson 01 `lessons/lesson-01-context-engineering`。本课选择性延续其 ContextBuilder、ModelClient、配置和 console；Lesson 01 会把固定客服背景直接放入 Context，本课新增本地检索器，只把与当前问题相关的有限片段及来源放入同一背景。Session、Memory 或 Lesson 12 的代码都不是本课代码来源。
+Lesson 13 是扩展分支，唯一代码起点为 Lesson 01 `lessons/lesson-01-context-engineering`。本课选择性延续其 ContextBuilder、ModelClient、配置和 console；Lesson 01 会把固定客服背景直接放入 Context，本课新增本地检索器，只把与当前问题相关的有限共享资料片段及来源放入同一背景。
 
 这使共享资料与用户事实保持分离，并能从请求日志观察“查询命中什么、哪些证据发送给模型”。当前词面检索不理解同义表达，也不适合大语料；进一步扩展应替换检索策略并评估召回质量，而不是扩大本课的状态管理范围。
 
