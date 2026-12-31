@@ -1,4 +1,4 @@
-# Lesson 24：Agent Skills：Skill 包契约与渐进加载
+# Lesson 24：Agent Skills
 
 ## 需求引子
 

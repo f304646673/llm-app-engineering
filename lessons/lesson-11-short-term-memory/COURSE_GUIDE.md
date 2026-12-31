@@ -1,4 +1,4 @@
-# Lesson 11：用短期 Memory 支持 Session 内追问
+# Lesson 11：短期记忆
 
 Lesson 10 能区分 Session，却只把当前问题发送给模型。用户用代词追问或引用前文时，模型缺少当前会话的上下文。本课从 Lesson 10 选择性延续 Session、ContextBuilder 和 ModelClient，新增按 Session ID 保存近期完整对话轮次的短期 Memory。
 

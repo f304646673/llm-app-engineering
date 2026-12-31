@@ -1,4 +1,4 @@
-# Lesson 22：多 Agent 分工、委派与结果合并
+# Lesson 22：多 Agent 协作
 
 ## 需求引子
 

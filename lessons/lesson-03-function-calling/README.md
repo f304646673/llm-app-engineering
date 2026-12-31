@@ -1,4 +1,4 @@
-# Lesson 03：Tool Use 与应用侧工具调用
+# Lesson 03：工具调用
 
 ## 需求引子
 

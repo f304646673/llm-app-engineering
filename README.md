@@ -1,4 +1,4 @@
-# LLM 应用工程：从模型调用到 Agent
+# 大模型应用工程
 
 这是一个通过独立 Python 课程逐步学习 LLM 应用工程的仓库。课程从最小模型调用开始，再按需求引入上下文、工具、Agent 循环、会话、记忆、RAG 和 Workflow。完整路线见 [LESSONS.md](LESSONS.md)，每课自己的 README 提供依赖、运行和测试说明。
 

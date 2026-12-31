@@ -1,4 +1,4 @@
-# Lesson 10: Session 隔离与生命周期
+# Lesson 10：会话管理
 
 ## 需求引子
 

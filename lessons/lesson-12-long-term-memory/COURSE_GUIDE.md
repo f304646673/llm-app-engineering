@@ -1,4 +1,4 @@
-# Lesson 12：用长期 Memory 保留跨 Session 用户事实
+# Lesson 12：长期记忆
 
 Lesson 11 的短期历史属于单个 Session，关闭会话或程序退出后就会消失。对于用户明确要求记住的稳定偏好，需要在新 Session 继续使用。本课从 Lesson 11 选择性延续 Session、短期 Memory、ContextBuilder 和 ModelClient，新增按 user_id 持久化的长期事实。
 

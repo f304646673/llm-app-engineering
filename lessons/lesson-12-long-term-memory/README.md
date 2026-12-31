@@ -1,4 +1,4 @@
-# Lesson 12: 长期 Memory：跨会话事实
+# Lesson 12：长期记忆
 
 ## 需求引子
 

@@ -1,4 +1,4 @@
-# Lesson 18：MCP 工具互操作
+# Lesson 18：MCP 工具接入
 
 ## 需求引子
 

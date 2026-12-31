@@ -1,4 +1,4 @@
-# Lesson 10：让 Session 管理身份与生命周期
+# Lesson 10：会话管理
 
 Lesson 01 已能用固定角色、业务背景和用户输入完成一次模型对话，但应用无法区分同一用户的多段对话。本课从 Lesson 01 选择性延续 ContextBuilder 和 ModelClient，新增 SessionStore 管理用户归属、会话选择与关闭。Session ID 只用于应用侧路由，不进入模型请求。
 

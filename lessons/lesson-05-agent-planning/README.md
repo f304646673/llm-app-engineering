@@ -1,4 +1,4 @@
-# Lesson 05：Agent 任务规划与动态重规划
+# Lesson 05：Agent 规划
 
 ## 需求引子
 

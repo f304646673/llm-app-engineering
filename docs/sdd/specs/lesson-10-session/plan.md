@@ -1,4 +1,4 @@
-# Lesson 10 计划：Session 隔离与生命周期
+# Lesson 10 计划：会话管理
 
 ## 起点
 

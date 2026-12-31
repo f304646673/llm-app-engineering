@@ -1,4 +1,4 @@
-# Lesson 07：基于反馈的 Agent 自我修正
+# Lesson 07：Agent 反馈修正
 
 ## 需求引子
 

@@ -1,4 +1,4 @@
-# Lesson 23：主 Agent 动态编排、Worker 派发与结果汇总
+# Lesson 23：动态 Agent 编排
 
 ## 需求引子
 

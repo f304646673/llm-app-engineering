@@ -1,4 +1,4 @@
-# Lesson 15：Agent 经验记忆与程序性经验复用
+# Lesson 15：Agent 经验复用
 
 ## 需求引子
 

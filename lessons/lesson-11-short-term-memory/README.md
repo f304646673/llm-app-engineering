@@ -1,4 +1,4 @@
-# Lesson 11: 短期 Memory：对话历史
+# Lesson 11：短期记忆
 
 ## 需求引子
 

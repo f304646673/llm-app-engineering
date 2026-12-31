@@ -1,4 +1,4 @@
-# Lesson 24：Agent Skills 的发现与渐进加载
+# Lesson 24：Agent Skills
 
 ## 需求引子
 
